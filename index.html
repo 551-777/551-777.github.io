@@ -1,74 +1,44 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>えび天のゲーム置き場 | ブラウザで無料で遊べるミニゲーム</title>
-<meta name="description" content="えび天のゲーム置き場（@ebitenn_game）。トマト祭り・雪合戦・ぶっとんだ将棋・カレーうどんゲーム・鯛ゲームがスマホ・PCのブラウザで無料で遊べます。" />
-<!-- 公開URLが決まったら og:url / og:image を絶対URLに書き換える -->
-<meta property="og:title" content="トマト祭りゲーム" />
-<meta property="og:description" content="ドラッグで移動、タップで投げる。赤くしてボーナス。牛に当たるな！" />
-<meta property="og:type" content="website" />
-<meta property="og:image" content="assets/cover.png" />
-<meta name="twitter:card" content="summary_large_image" />
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍅</text></svg>" />
+<meta name="description" content="えび天の無料ブラウザミニゲーム集。トマト祭り・雪合戦・ぶっとんだ将棋・カレーうどん・鯛ゲーム。タップですぐ遊べます。">
+<link rel="canonical" href="https://551-777.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="えび天のゲーム置き場">
+<meta property="og:description" content="タップですぐ遊べる無料ミニゲーム5作。">
+<meta property="og:url" content="https://551-777.github.io/">
+<meta property="og:image" content="https://551-777.github.io/assets/cover.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
-  *{box-sizing:border-box} body{margin:0;font-family:ui-rounded,"Hiragino Maru Gothic ProN",system-ui,sans-serif;background:#f6d9a8;color:#33231d;line-height:1.7}
-  main{max-width:44rem;margin:0 auto;padding:2rem 1rem 3rem}
-  h1{font-size:2.4rem;margin:.5rem 0;color:#c22e20;line-height:1.2}
-  .lead{font-weight:700;font-size:1.05rem}
-  .card{background:#fff8ee;border-radius:24px;padding:1.25rem;margin:1.25rem 0;box-shadow:0 12px 30px rgba(51,35,29,.18)}
-  .card img{width:100%;border-radius:16px;display:block}
-  .play{display:block;text-align:center;background:#e6392b;color:#fff8ee;text-decoration:none;font-weight:900;font-size:1.3rem;padding:1rem;border-radius:999px;margin-top:1rem}
-  .play.en{background:#7a5c4d;font-size:1rem;padding:.75rem}
-  .share{display:inline-block;background:#33231d;color:#fff8ee;text-decoration:none;font-weight:900;padding:.6rem 1.2rem;border-radius:999px}
-  h2{color:#c22e20;margin-top:2rem}
-  footer{font-size:.875rem;color:#7a5c4d;margin-top:3rem}
-  a{color:#c22e20}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans",sans-serif;background:#fff8f0;color:#222}
+main{max-width:560px;margin:0 auto;padding:28px 18px 40px;text-align:center}
+h1{font-size:28px;margin:8px 0 6px}
+.lead{margin:0 0 24px;color:#555;line-height:1.6}
+a.game{display:block;background:#fff;border:2px solid #222;border-radius:16px;padding:18px 16px;margin:0 0 14px;color:#222;text-decoration:none;font-size:20px;font-weight:700;box-shadow:0 3px 0 #222}
+a.game:active{transform:translateY(2px);box-shadow:0 1px 0 #222}
+a.game small{display:block;font-size:13px;font-weight:400;color:#666;margin-top:4px}
+.en{margin:-6px 0 14px;font-size:13px}
+.en a{color:#06c}
+footer{margin-top:26px;font-size:12px;color:#888}
 </style>
 </head>
 <body>
 <main>
-  <p>🍤 えび天のゲーム置き場 @ebitenn_game</p>
-  <h1>トマト祭りゲーム</h1>
-  <p class="lead">ドラッグで移動 · タップで投げる<br />赤くするとボーナス。牛に当たるな！</p>
-  <section class="card">
-   
-    <a class="play" href="tomato/">▶ トマト祭りで遊ぶ（無料）</a>
-    <a class="play en" href="tomato/en/">Play in English</a>
-  </section>
-  <h2>遊び方</h2>
-  <ul>
-    <li>ドラッグ（または←→キー）で左右に移動、タップ（またはスペース）でトマトをまっすぐ投げる。</li>
-    <li>当てるほど街が赤くなり、ボーナスが増える。真っ赤になるとフィーバーで得点2倍。</li>
-    <li>赤さに反応して牛が突っ込んでくる。当たったら終了。スレスレでよけると高得点。</li>
-    <li>時間制限なし。長く生きるほど牛は速く、頻繁に来る。隠し要素は全部で9つ。</li>
-  </ul>
-  <h2>スコアをシェア</h2>
-  <p>ゲーム終了後のリザルト画面で、シェア文をコピーして投稿できます。友達と点数を競ってみてください。</p>
-  <p><a class="share" href="https://twitter.com/intent/tweet?text=%F0%9F%8D%85%E3%83%88%E3%83%9E%E3%83%88%E7%A5%AD%E3%82%8A%E3%82%B2%E3%83%BC%E3%83%A0%E3%81%A7%E9%81%8A%E3%82%93%E3%81%A7%E3%81%BF%E3%81%9F%EF%BC%81%20%23%E3%83%88%E3%83%9E%E3%83%88%E7%A5%AD%E3%82%8A" target="_blank" rel="noopener">Xでシェア</a></p>
-  <h2>ゲーム一覧</h2>
-  <ul>
-    <li><a href="tomato/">トマト祭り</a>（日本語）／ <a href="tomato/en/">Tomato Festival</a>（English）— ドラッグで移動、タップで投げる。牛に当たるな！</li>
-    <li><a href="snowball/">雪合戦</a>（日本語）／ <a href="snowball/en/">Snowball Fight</a>（English）— 雪の壁で防いで反撃！</li>
-    <li><a href="shogi/">ぶっとんだ将棋</a>（日本語）／ <a href="shogi/en/">Wild Shogi</a>（English）— 長押しでためて直線ビーム！</li>
-    <li><a href="curry/">カレーうどんゲーム</a>（日本語）— 白いYシャツで昼休み。汚さず啜れ！</li>
-    <li><a href="tai/">鯛ゲーム「捌かれる前に逃げろ！鯛」</a>（日本語）— まな板の上でビチビチ暴れて、包丁と手から逃げろ！</li>
-  </ul>
-  <section class="card">
-    <p class="lead">🍜 カレーうどんゲーム</p>
-    <p>汁を飛ばさずに啜り切れるか。リザルトの称号とスコアシェア付き。</p>
-    <a class="play" href="curry/">▶ カレーうどんで遊ぶ（無料）</a>
-  </section>
-  <section class="card">
-    <p class="lead">🐟 鯛ゲーム「捌かれる前に逃げろ！鯛」</p>
-    <p>まな板の上でビチビチ暴れて制御が効かない鯛を操って、料理人の包丁と手から逃げ切れるか。リザルトの称号とスコアシェア付き。</p>
-    <a class="play" href="tai/">▶ 鯛ゲームで遊ぶ（無料）</a>
-  </section>
-  <footer>
-    <p><a href="privacy.html">プライバシーポリシー</a></p>
-    <p>このサイトのゲームはブラウザだけで動きます。スコアは保存されません。</p>
-  </footer>
+<h1>🍤 えび天のゲーム置き場</h1>
+<p class="lead">タップですぐ遊べる、無料ミニゲーム5作</p>
+<a class="game" href="tomato/">🍅 トマト祭り<small>トマトを当てて祭りを盛り上げよう</small></a>
+<p class="en"><a href="tomato/en/">Tomato Festival (English)</a></p>
+<a class="game" href="snowball/">⛄ 雪合戦<small>雪玉を当て合う冬の勝負</small></a>
+<p class="en"><a href="snowball/en/">Snowball Fight (English)</a></p>
+<a class="game" href="shogi/">♟️ ぶっとんだ将棋<small>将棋の駒が飛び回るバトル</small></a>
+<p class="en"><a href="shogi/en/">Crazy Shogi (English)</a></p>
+<a class="game" href="curry/">🍛 カレーうどんゲーム<small>カレーうどんを作って振る舞おう</small></a>
+<a class="game" href="tai/">🐟 鯛ゲーム<small>めでたい鯛を釣り上げよう</small></a>
+<footer>ブラウザでそのまま遊べます。インストール不要・無料。</footer>
 </main>
 </body>
 </html>
