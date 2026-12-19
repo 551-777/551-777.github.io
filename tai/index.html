@@ -1,0 +1,1588 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>鯛ゲーム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
+    background: #0e4f4a;
+    color: #1d2b2a;
+    overflow: hidden;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #app { display: flex; flex-direction: column; height: 100%; height: 100dvh; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px;
+    background: linear-gradient(#0b423e, #0e4f4a);
+    color: #eafff8;
+    z-index: 5;
+  }
+  .hud-box { display: flex; flex-direction: column; line-height: 1.05; min-width: 64px; }
+  .hud-label { font-size: 10px; font-weight: 700; letter-spacing: .12em; color: #9fd8cb; }
+  .hud-value { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #hearts { font-size: 20px; letter-spacing: 2px; color: #ff6b6b; text-shadow: 0 1px 0 rgba(0,0,0,.35); }
+  #hearts .lost { color: rgba(255,255,255,.28); text-shadow: none; }
+  #fever-badge {
+    display: none; background: #ffb703; color: #5b3a00; font-weight: 800; font-size: 12px;
+    padding: 4px 10px; border-radius: 999px; animation: feverPulse .5s infinite alternate;
+  }
+  #fever-badge.on { display: inline-block; }
+  @keyframes feverPulse { from { transform: scale(1); } to { transform: scale(1.12) rotate(-2deg); } }
+  .spacer { flex: 1; }
+  #sound-btn {
+    min-height: 36px; min-width: 64px; padding: 6px 12px;
+    border: 2px solid rgba(255,255,255,.45); border-radius: 999px;
+    background: rgba(255,255,255,.1); color: #eafff8;
+    font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  #sound-btn:active { background: rgba(255,255,255,.25); }
+
+  /* ---------- Stage ---------- */
+  #stage { position: relative; flex: 1; min-height: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  #dash-btn {
+    position: absolute; right: 16px; bottom: 18px; z-index: 4;
+    width: 78px; height: 78px; border-radius: 50%;
+    border: 3px solid #fff3d6;
+    background: radial-gradient(circle at 35% 30%, #ff9d5c, #e85d2a);
+    color: #fff; font: inherit; font-weight: 800; font-size: 15px; line-height: 1.15;
+    box-shadow: 0 6px 16px rgba(0,0,0,.35);
+    cursor: pointer; display: none;
+  }
+  #dash-btn small { display: block; font-size: 10px; font-weight: 700; opacity: .9; }
+  #dash-btn.ready { animation: dashGlow .6s infinite alternate; }
+  #dash-btn.cooling { filter: grayscale(.7) brightness(.75); }
+  @keyframes dashGlow { from { box-shadow: 0 6px 16px rgba(0,0,0,.35); } to { box-shadow: 0 6px 22px rgba(255,157,92,.95); } }
+  body.playing #dash-btn { display: block; }
+
+  /* ---------- Overlays ---------- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 6;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 14px 16px 20px; pointer-events: none;
+  }
+  .overlay.hidden { display: none; }
+  .overlay > * { pointer-events: auto; }
+
+  #title-overlay { justify-content: space-between; }
+  .game-title {
+    margin: 2px 0 0; text-align: center; color: #fff;
+    font-size: clamp(40px, 11vw, 72px); font-weight: 800; line-height: 1.05;
+    text-shadow: 0 3px 0 #b23a2e, 0 6px 0 rgba(0,0,0,.25), 0 10px 24px rgba(0,0,0,.4);
+    letter-spacing: .02em;
+  }
+  .game-title .accent { color: #ffd166; }
+  .tagline {
+    margin: 8px 0 0; text-align: center; color: #eafff8; font-weight: 800;
+    font-size: clamp(16px, 4.6vw, 24px);
+    text-shadow: 0 2px 8px rgba(0,0,0,.55);
+  }
+  .panel {
+    width: min(440px, 100%);
+    background: rgba(255, 250, 238, .96);
+    border: 3px solid #8a5a2b;
+    border-radius: 20px;
+    box-shadow: 0 14px 34px rgba(0,0,0,.4);
+    padding: 16px 18px 18px;
+    text-align: center;
+  }
+  .howto { margin: 0 0 14px; padding: 0; list-style: none; font-size: 15px; font-weight: 700; line-height: 1.55; }
+  .howto li { margin: 3px 0; }
+  .howto .key {
+    display: inline-block; background: #1d2b2a; color: #fff; border-radius: 6px;
+    padding: 0 7px; font-size: 13px; margin: 0 2px;
+  }
+  .big-btn {
+    display: block; width: 100%; min-height: 56px;
+    border: none; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(#ff7a59, #e5484d);
+    color: #fff; font: inherit; font-size: 21px; font-weight: 800; letter-spacing: .04em;
+    box-shadow: 0 5px 0 #a52a30, 0 10px 20px rgba(0,0,0,.3);
+  }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #a52a30, 0 6px 14px rgba(0,0,0,.3); }
+  .best-line { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: #7a6a55; min-height: 18px; }
+
+  #result-overlay { justify-content: center; background: rgba(6, 32, 30, .45); }
+  .result-heading { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: .2em; color: #b23a2e; }
+  .rank-title {
+    margin: 4px 0 2px; font-size: clamp(26px, 7.4vw, 38px); font-weight: 800; line-height: 1.2; color: #1d2b2a;
+  }
+  .result-score { margin: 6px 0 0; font-size: 17px; font-weight: 800; }
+  .result-score b { font-size: 34px; color: #e5484d; font-variant-numeric: tabular-nums; }
+  .result-stats {
+    display: flex; justify-content: center; gap: 18px; margin: 10px 0 4px;
+    font-size: 13px; font-weight: 700; color: #5c4f3d;
+  }
+  .result-stats b { display: block; font-size: 19px; color: #1d2b2a; font-variant-numeric: tabular-nums; }
+  .ad-slot {
+    margin: 14px auto 4px; width: min(320px, 100%); height: 64px;
+    border: 2px dashed #c9b896; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    color: #b3a17e; font-size: 12px; font-weight: 700; letter-spacing: .3em;
+    background: rgba(255,255,255,.5);
+  }
+  .btn-row { display: flex; gap: 10px; margin-top: 14px; }
+  .btn-row .big-btn { flex: 1.3; }
+  .sub-btn {
+    flex: 1; min-height: 56px; border-radius: 999px; cursor: pointer;
+    border: 3px solid #0e4f4a; background: #fff; color: #0e4f4a;
+    font: inherit; font-size: 16px; font-weight: 800;
+  }
+  .sub-btn:active { background: #dff3ee; }
+  #copy-msg { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: #0e7a5f; min-height: 18px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #fever-badge, #dash-btn.ready { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="hud-box">
+      <span class="hud-label">スコア</span>
+      <span class="hud-value" id="hud-score">0</span>
+    </div>
+    <div class="hud-box">
+      <span class="hud-label">逃げた時間</span>
+      <span class="hud-value" id="hud-time">0.0秒</span>
+    </div>
+    <div class="hud-box">
+      <span class="hud-label">うろこ</span>
+      <span id="hearts" aria-label="残りのうろこ">♥♥♥</span>
+    </div>
+    <span id="fever-badge">活きがいい！×2</span>
+    <div class="spacer"></div>
+    <button id="sound-btn" type="button" aria-pressed="true">音 ON</button>
+  </div>
+
+  <div id="stage">
+    <canvas id="game" role="img" aria-label="まな板の上で料理人の包丁から逃げる鯛のゲーム画面"></canvas>
+
+    <button id="dash-btn" type="button">ダッシュ<small>スレスレ回避</small></button>
+
+    <div class="overlay" id="title-overlay">
+      <div>
+        <h1 class="game-title">捌かれる前に<br><span class="accent">逃げろ！</span>鯛</h1>
+        <p class="tagline">まな板の上のサバイバル</p>
+      </div>
+      <div class="panel">
+        <ul class="howto">
+          <li>ドラッグ／<span class="key">←↑↓→</span>で跳ねて逃げる</li>
+          <li>鯛は<span style="color:#1b7fb8">ビチビチ暴れる</span>。思った通りには進まない！</li>
+          <li>包丁の<span style="color:#e5484d">赤い影</span>と掴む手から離れよう</li>
+          <li>ダッシュ／<span class="key">スペース</span>でスレスレ回避ボーナス</li>
+        </ul>
+        <button class="big-btn" id="start-btn" type="button">逃げる！</button>
+        <p class="best-line" id="best-line"></p>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="result-overlay">
+      <div class="panel" role="dialog" aria-labelledby="rank-title">
+        <p class="result-heading">つかまった…</p>
+        <h2 class="rank-title" id="rank-title">三枚おろし候補</h2>
+        <p class="result-score"><b id="final-score">0</b> 点</p>
+        <div class="result-stats">
+          <span>逃げた時間<b id="final-time">0.0秒</b></span>
+          <span>スレスレ回避<b id="final-near">0回</b></span>
+          <span>水しぶき<b id="final-drops">0個</b></span>
+        </div>
+        <div class="ad-slot" aria-hidden="true">広告枠</div>
+        <div class="btn-row">
+          <button class="sub-btn" id="share-btn" type="button">結果をコピー</button>
+          <button class="big-btn" id="retry-btn" type="button">もう一回逃げる</button>
+        </div>
+        <p id="copy-msg" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var stage = document.getElementById("stage");
+  var hudScore = document.getElementById("hud-score");
+  var hudTime = document.getElementById("hud-time");
+  var heartsEl = document.getElementById("hearts");
+  var feverBadge = document.getElementById("fever-badge");
+  var dashBtn = document.getElementById("dash-btn");
+  var titleOverlay = document.getElementById("title-overlay");
+  var resultOverlay = document.getElementById("result-overlay");
+  var bestLine = document.getElementById("best-line");
+
+  var W = 0, H = 0, DPR = 1, board = { x: 0, y: 0, w: 0, h: 0 }, R = 30;
+  var state = "title"; // title | playing | dying | over
+  var time = 0, score = 0, hearts = 3, nearCount = 0, dropCount = 0, dropStreak = 0;
+  var best = 0, fever = 0, shake = 0, hurtFlash = 0, sneeze = 0, angry = 0, dieTimer = 0;
+  var chopTimer = 0, handTimer = 0, dropTimer = 0, wasabiTimer = 0;
+  var chops = [], hands = [], drops = [], particles = [], popups = [], cutMarks = [];
+  var wasabi = null;
+  var pointer = { active: false, x: 0, y: 0, type: "mouse", lastTap: 0 };
+  var keys = {};
+  var idleT = 0, lastHud = 0;
+
+  var tai = {
+    x: 0, y: 0, vx: 0, vy: 0, angle: 0, flop: 0, hop: 0,
+    invuln: 0, dashCd: 0, dashTime: 0, idleTime: 0, spin: 0, thrash: 0.7
+  };
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function dist(x1, y1, x2, y2) { var dx = x2 - x1, dy = y2 - y1; return Math.sqrt(dx * dx + dy * dy); }
+  function segDist(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var len2 = dx * dx + dy * dy || 1;
+    var t = clamp(((px - x1) * dx + (py - y1) * dy) / len2, 0, 1);
+    return dist(px, py, x1 + dx * t, y1 + dy * t);
+  }
+  function angleLerp(a, b, t) {
+    var d = (b - a) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return a + d * t;
+  }
+
+  /* ---------------- Audio (synthesized) ---------------- */
+  var audioCtx = null, soundOn = true, lastFlopSnd = 0;
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function tone(freqA, freqB, dur, type, vol, delay) {
+    if (!soundOn || !audioCtx) return;
+    var t0 = audioCtx.currentTime + (delay || 0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freqA, t0);
+    o.frequency.exponentialRampToValueAtTime(Math.max(freqB, 1), t0 + dur);
+    g.gain.setValueAtTime(vol || 0.15, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  function noiseBurst(dur, filterFreq, vol, sweepTo) {
+    if (!soundOn || !audioCtx) return;
+    var t0 = audioCtx.currentTime;
+    var len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+    var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = audioCtx.createBufferSource(); src.buffer = buf;
+    var f = audioCtx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 0.9;
+    f.frequency.setValueAtTime(filterFreq, t0);
+    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t0 + dur);
+    var g = audioCtx.createGain();
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+    src.start(t0);
+  }
+  var sfx = {
+    flop: function () { tone(320, 140, 0.09, "sine", 0.06); },
+    chop: function () { noiseBurst(0.12, 900, 0.35, 200); tone(150, 60, 0.12, "triangle", 0.25); },
+    near: function () { noiseBurst(0.22, 600, 0.22, 2600); tone(880, 1320, 0.14, "sine", 0.1); },
+    drop: function () { tone(950, 1400, 0.1, "sine", 0.12); tone(1400, 1900, 0.12, "sine", 0.1, 0.07); },
+    dash: function () { noiseBurst(0.18, 500, 0.16, 1800); },
+    hurt: function () { tone(520, 180, 0.3, "square", 0.12); noiseBurst(0.15, 1200, 0.2, 300); },
+    sneeze: function () { noiseBurst(0.3, 1400, 0.4, 500); tone(700, 300, 0.25, "sawtooth", 0.06); },
+    fever: function () { [660, 880, 1100, 1320].forEach(function (f, i) { tone(f, f, 0.13, "triangle", 0.14, i * 0.08); }); },
+    over: function () { [523, 440, 349, 262].forEach(function (f, i) { tone(f, f * 0.97, 0.26, "triangle", 0.16, i * 0.2); }); },
+    start: function () { tone(700, 1400, 0.16, "sine", 0.14); }
+  };
+
+  /* ---------------- Layout ---------------- */
+  function resize() {
+    var rect = stage.getBoundingClientRect();
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(280, rect.width); H = Math.max(320, rect.height);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    var m = clamp(Math.min(W, H) * 0.045, 12, 34);
+    var topM = clamp(H * 0.16, 74, 130);
+    board = { x: m, y: topM, w: W - m * 2, h: H - topM - m };
+    R = clamp(Math.min(board.w, board.h) * 0.062, 21, 40);
+    tai.x = clamp(tai.x || W / 2, board.x + R, board.x + board.w - R);
+    tai.y = clamp(tai.y || board.y + board.h / 2, board.y + R, board.y + board.h - R);
+  }
+  window.addEventListener("resize", resize);
+
+  /* ---------------- Game flow ---------------- */
+  function resetGame() {
+    time = 0; score = 0; hearts = 3; nearCount = 0; dropCount = 0; dropStreak = 0;
+    fever = 0; shake = 0; hurtFlash = 0; sneeze = 0; angry = 0;
+    chops = []; hands = []; drops = []; particles = []; popups = []; cutMarks = [];
+    wasabi = null;
+    chopTimer = 1.7; handTimer = 11; dropTimer = 1.2; wasabiTimer = rand(13, 18);
+    tai.x = board.x + board.w / 2; tai.y = board.y + board.h * 0.58;
+    tai.vx = 0; tai.vy = 0; tai.angle = -Math.PI / 2; tai.invuln = 0;
+    tai.dashCd = 0; tai.dashTime = 0; tai.spin = 0; tai.idleTime = 0;
+    tai.thrash = rand(0.55, 0.95);
+    updateHearts(); updateHud(true);
+  }
+  function startGame() {
+    ensureAudio();
+    resetGame();
+    state = "playing";
+    document.body.classList.add("playing");
+    titleOverlay.classList.add("hidden");
+    resultOverlay.classList.add("hidden");
+    addPopup(tai.x, tai.y - R * 2.2, "逃げろ！", "#e5484d", 34);
+    sfx.start();
+  }
+  function rankFor(sec) {
+    if (sec < 20) return "三枚おろし候補";
+    if (sec < 40) return "まな板の逃亡者";
+    if (sec < 70) return "活きのいい大鯛";
+    if (sec < 110) return "まな板の上の超新星";
+    return "料理人泣かせの伝説の逃げ鯛";
+  }
+  function gameOver() {
+    state = "dying";
+    dieTimer = 1.05;
+    chops = []; hands = [];
+    document.body.classList.remove("playing");
+    sfx.over();
+  }
+  function showResult() {
+    state = "over";
+    var finalScore = Math.floor(score);
+    if (finalScore > best) best = finalScore;
+    document.getElementById("rank-title").textContent = rankFor(time);
+    document.getElementById("final-score").textContent = finalScore;
+    document.getElementById("final-time").textContent = time.toFixed(1) + "秒";
+    document.getElementById("final-near").textContent = nearCount + "回";
+    document.getElementById("final-drops").textContent = dropCount + "個";
+    document.getElementById("copy-msg").textContent = "";
+    resultOverlay.classList.remove("hidden");
+    updateHud(true);
+  }
+
+  function updateHearts() {
+    var html = "";
+    for (var i = 0; i < 3; i++) html += i < hearts ? "♥" : '<span class="lost">♥</span>';
+    heartsEl.innerHTML = html;
+    heartsEl.setAttribute("aria-label", "残りのうろこ " + hearts);
+  }
+  function updateHud(force) {
+    var now = performance.now();
+    if (!force && now - lastHud < 90) return;
+    lastHud = now;
+    hudScore.textContent = Math.floor(score);
+    hudTime.textContent = time.toFixed(1) + "秒";
+    feverBadge.classList.toggle("on", fever > 0);
+    dashBtn.classList.toggle("ready", tai.dashCd <= 0 && state === "playing");
+    dashBtn.classList.toggle("cooling", tai.dashCd > 0);
+  }
+
+  /* ---------------- Effects ---------------- */
+  function addPopup(x, y, text, color, size) {
+    popups.push({ x: x, y: y, text: text, color: color || "#1d2b2a", size: size || 20, t: 0, life: 1.05 });
+    if (popups.length > 8) popups.shift();
+  }
+  function burst(x, y, n, color, speed, size, gravity) {
+    for (var i = 0; i < n; i++) {
+      var a = rand(0, Math.PI * 2), s = rand(speed * 0.3, speed);
+      particles.push({
+        x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - speed * 0.25,
+        t: 0, life: rand(0.35, 0.8), color: color, size: rand(size * 0.5, size),
+        gravity: gravity || 0, shape: Math.random() < 0.3 ? "scale" : "dot", rot: rand(0, 6.28)
+      });
+    }
+    if (particles.length > 260) particles.splice(0, particles.length - 260);
+  }
+  function splash(x, y, n) { burst(x, y, n, "rgba(140,220,255,0.9)", 130, 4.5, 420); }
+
+  /* ---------------- Attacks ---------------- */
+  function spawnChop() {
+    var spread = clamp(90 - time * 0.7, 18, 90);
+    var tx = clamp(tai.x + tai.vx * 0.34 + rand(-spread, spread), board.x + R, board.x + board.w - R);
+    var ty = clamp(tai.y + tai.vy * 0.34 + rand(-spread, spread), board.y + R, board.y + board.h - R);
+    chops.push({
+      x: tx, y: ty, angle: rand(0, Math.PI),
+      t: 0, warn: clamp(0.78 - time * 0.0035, 0.5, 0.78),
+      phase: "warn", struck: false
+    });
+  }
+  function spawnHand() {
+    // Anchor on the nearest board edge so the arm reaches in naturally.
+    var edges = [
+      { x: tai.x, y: board.y - 10 }, { x: tai.x, y: board.y + board.h + 10 },
+      { x: board.x - 10, y: tai.y }, { x: board.x + board.w + 10, y: tai.y }
+    ];
+    var anchor = edges[Math.floor(rand(0, 4))];
+    hands.push({
+      x: anchor.x, y: anchor.y, ax: anchor.x, ay: anchor.y,
+      t: 0, track: clamp(1.25 - time * 0.004, 0.85, 1.25),
+      phase: "track", grabbed: false
+    });
+    addPopup(tai.x, tai.y - R * 2.4, "掴まれる！", "#7a4a12", 19);
+  }
+  function hurt(fromX, fromY) {
+    if (tai.invuln > 0 || tai.dashTime > 0 || state !== "playing") return false;
+    hearts--;
+    updateHearts();
+    hurtFlash = 0.55; shake = Math.max(shake, 9);
+    tai.invuln = 1.5;
+    dropStreak = 0;
+    var d = Math.max(dist(tai.x, tai.y, fromX, fromY), 1);
+    tai.vx += (tai.x - fromX) / d * 430;
+    tai.vy += (tai.y - fromY) / d * 430;
+    burst(tai.x, tai.y, 16, "#ffd9d9", 210, 6, 300);
+    burst(tai.x, tai.y, 10, "#ff8f8f", 170, 5, 300);
+    sfx.hurt();
+    if (hearts <= 0) {
+      addPopup(tai.x, tai.y - R * 2.4, "つかまった！", "#e5484d", 30);
+      gameOver();
+    } else {
+      addPopup(tai.x, tai.y - R * 2.4, "うろこが飛んだ！", "#e5484d", 20);
+    }
+    return true;
+  }
+
+  /* ---------------- Update ---------------- */
+  function update(dt) {
+    idleT += dt;
+    shake = Math.max(0, shake - dt * 26);
+    hurtFlash = Math.max(0, hurtFlash - dt * 1.6);
+    sneeze = Math.max(0, sneeze - dt);
+    angry = Math.max(0, angry - dt);
+    updateParticles(dt);
+    updatePopups(dt);
+
+    if (state === "title" || state === "over") {
+      // Idle flop around the middle of the board behind the panels.
+      var cx = board.x + board.w / 2, cy = board.y + board.h * 0.46;
+      var rad = Math.min(board.w, board.h) * 0.24;
+      var a = idleT * 0.85;
+      var nx = cx + Math.cos(a) * rad, ny = cy + Math.sin(a * 1.35) * rad * 0.55;
+      tai.angle = angleLerp(tai.angle, Math.atan2(ny - tai.y, nx - tai.x), 0.08);
+      tai.x += (nx - tai.x) * Math.min(1, dt * 3.2);
+      tai.y += (ny - tai.y) * Math.min(1, dt * 3.2);
+      tai.flop += dt * 13;
+      tai.hop = Math.abs(Math.sin(tai.flop));
+      return;
+    }
+    if (state === "dying") {
+      dieTimer -= dt;
+      tai.spin += dt * 5.5;
+      tai.flop += dt * 2;
+      tai.hop = Math.abs(Math.sin(tai.flop)) * 0.3;
+      tai.vx *= 0.9; tai.vy *= 0.9;
+      tai.x += tai.vx * dt; tai.y += tai.vy * dt;
+      if (dieTimer <= 0) showResult();
+      return;
+    }
+    if (state !== "playing") return;
+
+    time += dt;
+    fever = Math.max(0, fever - dt);
+    score += dt * 10 * (fever > 0 ? 2 : 1);
+    tai.invuln = Math.max(0, tai.invuln - dt);
+    tai.dashCd = Math.max(0, tai.dashCd - dt);
+    tai.dashTime = Math.max(0, tai.dashTime - dt);
+
+    moveTai(dt);
+    spawnLogic(dt);
+    updateChops(dt);
+    updateHands(dt);
+    updatePickups(dt);
+    updateHud(false);
+  }
+
+  function moveTai(dt) {
+    var minDim = Math.min(board.w, board.h);
+    var maxSpeed = minDim * 1.1 * (fever > 0 ? 1.18 : 1) * (tai.dashTime > 0 ? 2.05 : 1);
+    var ax = 0, ay = 0, hasInput = false;
+
+    var kx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    var ky = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    if (kx || ky) {
+      var kl = Math.sqrt(kx * kx + ky * ky);
+      ax = kx / kl; ay = ky / kl; hasInput = true;
+    } else if (pointer.active) {
+      var dx = pointer.x - tai.x, dy = pointer.y - tai.y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d > R * 0.35) {
+        var strength = clamp(d / (R * 3.2), 0.25, 1);
+        ax = dx / d * strength; ay = dy / d * strength; hasInput = true;
+      }
+    }
+
+    if (hasInput) {
+      // Steering is never quite straight: the wriggling body keeps
+      // veering the intended direction from side to side.
+      var wiggle = Math.sin(idleT * 11) * 0.3 + Math.sin(idleT * 5.3) * 0.15;
+      var cw = Math.cos(wiggle), sw = Math.sin(wiggle);
+      var rx = ax * cw - ay * sw, ry = ax * sw + ay * cw;
+      ax = rx; ay = ry;
+    }
+
+    // Weaker grip than before: the tai answers slowly and slides.
+    var accel = minDim * 3.6;
+    tai.vx += ax * accel * dt;
+    tai.vy += ay * accel * dt;
+
+    // Spontaneous thrash bursts: every second or so the tai flops
+    // sideways (sometimes almost backwards) whether you steer or not.
+    if (hasInput) tai.idleTime = 0; else tai.idleTime += dt;
+    tai.thrash -= dt;
+    if (tai.thrash <= 0 && tai.dashTime <= 0) {
+      tai.thrash = rand(0.7, 1.3) * (fever > 0 ? 0.7 : 1);
+      var side = Math.random() < 0.5 ? -1 : 1;
+      var ta = tai.angle + side * rand(0.75, 1.55);
+      var kick = minDim * rand(0.3, 0.48) * (hasInput ? 0.85 : 1.2);
+      tai.vx += Math.cos(ta) * kick;
+      tai.vy += Math.sin(ta) * kick;
+      tai.flop = Math.PI * 0.15; // hop rises right as the flop kicks in
+      splash(tai.x, tai.y + R * 0.5, 9);
+      if (Math.random() < 0.22) {
+        addPopup(tai.x, tai.y - R * 2, "ビチッ！", "#1b7fb8", 17);
+      }
+      var nowMs = performance.now();
+      if (nowMs - lastFlopSnd > 240) { lastFlopSnd = nowMs; sfx.flop(); }
+    }
+
+    var damp = Math.pow(hasInput ? 0.22 : 0.08, dt);
+    tai.vx *= damp; tai.vy *= damp;
+    var sp = Math.sqrt(tai.vx * tai.vx + tai.vy * tai.vy);
+    if (sp > maxSpeed) { tai.vx = tai.vx / sp * maxSpeed; tai.vy = tai.vy / sp * maxSpeed; sp = maxSpeed; }
+
+    tai.x += tai.vx * dt;
+    tai.y += tai.vy * dt;
+    var pad = R * 0.95;
+    if (tai.x < board.x + pad) { tai.x = board.x + pad; tai.vx = Math.abs(tai.vx) * 0.55; }
+    if (tai.x > board.x + board.w - pad) { tai.x = board.x + pad * 0 + board.w - pad; tai.vx = -Math.abs(tai.vx) * 0.55; }
+    if (tai.y < board.y + pad) { tai.y = board.y + pad; tai.vy = Math.abs(tai.vy) * 0.55; }
+    if (tai.y > board.y + board.h - pad) { tai.y = board.y + board.h - pad; tai.vy = -Math.abs(tai.vy) * 0.55; }
+
+    if (sp > 26) tai.angle = angleLerp(tai.angle, Math.atan2(tai.vy, tai.vx), Math.min(1, dt * 7.5));
+
+    var prevHop = tai.hop;
+    tai.flop += dt * (7 + sp / Math.max(minDim, 1) * 16);
+    tai.hop = Math.abs(Math.sin(tai.flop));
+    if (prevHop > 0.32 && tai.hop <= 0.32 && sp > minDim * 0.25) {
+      splash(tai.x, tai.y + R * 0.55, 5);
+      var now = performance.now();
+      if (now - lastFlopSnd > 240) { lastFlopSnd = now; sfx.flop(); }
+    }
+    if (tai.dashTime > 0) {
+      particles.push({
+        x: tai.x - Math.cos(tai.angle) * R * 1.3, y: tai.y - Math.sin(tai.angle) * R * 1.3,
+        vx: -tai.vx * 0.12, vy: -tai.vy * 0.12, t: 0, life: 0.32,
+        color: "rgba(255,209,102,0.85)", size: R * 0.34, gravity: 0, shape: "dot", rot: 0
+      });
+    }
+  }
+
+  function tryDash() {
+    if (state !== "playing" || tai.dashCd > 0) return;
+    ensureAudio();
+    tai.dashCd = 1.15;
+    tai.dashTime = 0.24;
+    tai.thrash = Math.max(tai.thrash, 0.45); // dash stays a reliable escape
+    var dirx = Math.cos(tai.angle), diry = Math.sin(tai.angle);
+    if (pointer.active) {
+      var d = dist(tai.x, tai.y, pointer.x, pointer.y);
+      if (d > 8) { dirx = (pointer.x - tai.x) / d; diry = (pointer.y - tai.y) / d; }
+    }
+    var kx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    var ky = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    if (kx || ky) { var kl = Math.sqrt(kx * kx + ky * ky); dirx = kx / kl; diry = ky / kl; }
+    var boost = Math.min(board.w, board.h) * 1.5;
+    tai.vx = dirx * boost; tai.vy = diry * boost;
+    tai.angle = Math.atan2(diry, dirx);
+    splash(tai.x, tai.y + R * 0.4, 10);
+    sfx.dash();
+    updateHud(true);
+  }
+
+  function spawnLogic(dt) {
+    if (sneeze > 0) return; // chef is busy sneezing
+    chopTimer -= dt;
+    if (chopTimer <= 0) {
+      spawnChop();
+      if (time > 38 && Math.random() < 0.4) spawnChop();
+      if (time > 85 && Math.random() < 0.35) spawnChop();
+      chopTimer = clamp(1.65 - time * 0.011, 0.72, 1.65) * rand(0.85, 1.15);
+    }
+    handTimer -= dt;
+    if (handTimer <= 0) {
+      spawnHand();
+      handTimer = clamp(8.5 - time * 0.045, 4.6, 8.5) * rand(0.85, 1.2);
+    }
+    dropTimer -= dt;
+    if (dropTimer <= 0) {
+      if (drops.length < 3) {
+        drops.push({
+          x: rand(board.x + R * 1.6, board.x + board.w - R * 1.6),
+          y: rand(board.y + R * 1.6, board.y + board.h - R * 1.6),
+          t: 0, life: 7
+        });
+      }
+      dropTimer = rand(1.8, 2.8);
+    }
+    wasabiTimer -= dt;
+    if (wasabiTimer <= 0) {
+      if (!wasabi) {
+        wasabi = {
+          x: rand(board.x + R * 1.8, board.x + board.w - R * 1.8),
+          y: rand(board.y + R * 1.8, board.y + board.h - R * 1.8),
+          t: 0, life: 8
+        };
+        addPopup(wasabi.x, wasabi.y - R * 1.4, "わさび！", "#3d8b2f", 18);
+      }
+      wasabiTimer = rand(15, 22);
+    }
+  }
+
+  function updateChops(dt) {
+    for (var i = chops.length - 1; i >= 0; i--) {
+      var c = chops[i];
+      c.t += dt;
+      if (c.phase === "warn" && c.t >= c.warn) {
+        c.phase = "strike"; c.t = 0;
+        shake = Math.max(shake, 4.5);
+        sfx.chop();
+        var L = R * 3.7;
+        var x1 = c.x - Math.cos(c.angle) * L / 2, y1 = c.y - Math.sin(c.angle) * L / 2;
+        var x2 = c.x + Math.cos(c.angle) * L / 2, y2 = c.y + Math.sin(c.angle) * L / 2;
+        cutMarks.push({ x1: x1, y1: y1, x2: x2, y2: y2, a: 0.5 });
+        if (cutMarks.length > 70) cutMarks.shift();
+        burst(c.x, c.y, 8, "#d9a05f", 150, 4, 380);
+        var d = segDist(tai.x, tai.y, x1, y1, x2, y2);
+        if (d < R * 0.92) {
+          if (tai.dashTime > 0) nearMiss(c.x, c.y, true);
+          else hurt(c.x, c.y);
+        } else if (d < R * 2.05) {
+          nearMiss(c.x, c.y, tai.dashTime > 0);
+        }
+      } else if (c.phase === "strike" && c.t >= 0.34) {
+        chops.splice(i, 1);
+      }
+    }
+  }
+  function nearMiss(x, y, dashed) {
+    nearCount++;
+    var pts = dashed ? 80 : 50;
+    score += pts * (fever > 0 ? 2 : 1);
+    angry = 1.1;
+    addPopup(tai.x, tai.y - R * 2.1, (dashed ? "ダッシュ回避！" : "スレスレ！") + "+" + pts, "#e85d2a", 21);
+    burst(tai.x, tai.y, 7, "#ffd166", 150, 4, 120);
+    sfx.near();
+  }
+
+  function updateHands(dt) {
+    for (var i = hands.length - 1; i >= 0; i--) {
+      var h = hands[i];
+      h.t += dt;
+      if (h.phase === "track") {
+        var speed = Math.min(board.w, board.h) * clamp(0.72 + time * 0.004, 0.72, 1.12);
+        var d = dist(h.x, h.y, tai.x, tai.y);
+        if (d > 1) {
+          var step = Math.min(d, speed * dt);
+          h.x += (tai.x - h.x) / d * step;
+          h.y += (tai.y - h.y) / d * step;
+        }
+        if (h.t >= h.track) {
+          h.phase = "grab"; h.t = 0;
+          if (dist(h.x, h.y, tai.x, tai.y) < R * 1.5) {
+            if (tai.dashTime > 0) nearMiss(h.x, h.y, true);
+            else hurt(h.x, h.y);
+          } else if (dist(h.x, h.y, tai.x, tai.y) < R * 2.3) {
+            nearMiss(h.x, h.y, tai.dashTime > 0);
+          }
+        }
+      } else if (h.phase === "grab" && h.t >= 0.3) {
+        h.phase = "retreat"; h.t = 0;
+      } else if (h.phase === "retreat") {
+        h.x += (h.ax - h.x) * Math.min(1, dt * 5);
+        h.y += (h.ay - h.y) * Math.min(1, dt * 5);
+        if (h.t >= 0.45) hands.splice(i, 1);
+      }
+    }
+  }
+
+  function updatePickups(dt) {
+    var i;
+    for (i = drops.length - 1; i >= 0; i--) {
+      var d = drops[i];
+      d.t += dt;
+      if (d.t > d.life) { drops.splice(i, 1); continue; }
+      if (dist(tai.x, tai.y, d.x, d.y) < R * 1.35) {
+        drops.splice(i, 1);
+        dropCount++; dropStreak++;
+        score += 30 * (fever > 0 ? 2 : 1);
+        splash(d.x, d.y, 12);
+        sfx.drop();
+        if (dropStreak >= 5) {
+          dropStreak = 0;
+          if (hearts < 3) {
+            hearts++; updateHearts();
+            addPopup(tai.x, tai.y - R * 2.3, "うろこ回復！", "#0e7a5f", 23);
+          } else {
+            fever = 6;
+            addPopup(tai.x, tai.y - R * 2.3, "活きがいい！得点×2", "#e8930c", 23);
+          }
+          sfx.fever();
+        } else {
+          addPopup(d.x, d.y - R * 1.2, "+30", "#1b7fb8", 18);
+        }
+      }
+    }
+    if (wasabi) {
+      wasabi.t += dt;
+      if (wasabi.t > wasabi.life) wasabi = null;
+      else if (dist(tai.x, tai.y, wasabi.x, wasabi.y) < R * 1.35) {
+        var wx = wasabi.x, wy = wasabi.y;
+        wasabi = null;
+        sneeze = 2.6;
+        chops = []; hands = [];
+        score += 100;
+        addPopup(wx, wy - R * 1.6, "料理人がくしゃみ！+100", "#3d8b2f", 21);
+        burst(wx, wy, 18, "#9ed67e", 190, 5, 260);
+        sfx.sneeze();
+      }
+    }
+  }
+
+  function updateParticles(dt) {
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.t += dt;
+      if (p.t >= p.life) { particles.splice(i, 1); continue; }
+      p.vy += p.gravity * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.rot += dt * 6;
+    }
+  }
+  function updatePopups(dt) {
+    for (var i = popups.length - 1; i >= 0; i--) {
+      popups[i].t += dt;
+      if (popups[i].t >= popups[i].life) popups.splice(i, 1);
+    }
+  }
+
+  /* ---------------- Drawing ---------------- */
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawBackground() {
+    // Kitchen counter tiles
+    var grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, "#17756c");
+    grad.addColorStop(1, "#0c4a45");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(255,255,255,0.09)";
+    ctx.lineWidth = 2;
+    var tile = 64, i;
+    ctx.beginPath();
+    for (i = tile; i < W; i += tile) { ctx.moveTo(i, 0); ctx.lineTo(i, H); }
+    for (i = tile; i < H; i += tile) { ctx.moveTo(0, i); ctx.lineTo(W, i); }
+    ctx.stroke();
+
+    // Board shadow + edge
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 10;
+    roundRect(board.x, board.y, board.w, board.h, 26);
+    ctx.fillStyle = "#b97e3f";
+    ctx.fill();
+    ctx.restore();
+
+    // Board top
+    var wood = ctx.createLinearGradient(board.x, board.y, board.x + board.w, board.y + board.h);
+    wood.addColorStop(0, "#f0c07c");
+    wood.addColorStop(0.5, "#e8ae63");
+    wood.addColorStop(1, "#dda254");
+    roundRect(board.x, board.y, board.w, board.h, 26);
+    ctx.fillStyle = wood;
+    ctx.fill();
+
+    ctx.save();
+    roundRect(board.x, board.y, board.w, board.h, 26);
+    ctx.clip();
+    // Wood grain
+    ctx.strokeStyle = "rgba(146,90,36,0.28)";
+    ctx.lineWidth = 2;
+    for (var g = 0; g < 9; g++) {
+      var gy = board.y + board.h * (g + 0.5) / 9;
+      ctx.beginPath();
+      for (var gx = board.x; gx <= board.x + board.w; gx += 26) {
+        var yy = gy + Math.sin(gx * 0.02 + g * 1.7) * 4;
+        if (gx === board.x) ctx.moveTo(gx, yy); else ctx.lineTo(gx, yy);
+      }
+      ctx.stroke();
+    }
+    // Plank seams
+    ctx.strokeStyle = "rgba(120,70,26,0.35)";
+    ctx.lineWidth = 3;
+    for (var p = 1; p < 4; p++) {
+      var py = board.y + board.h * p / 4;
+      ctx.beginPath(); ctx.moveTo(board.x, py); ctx.lineTo(board.x + board.w, py); ctx.stroke();
+    }
+    // Cut marks left by the knife
+    ctx.lineCap = "round";
+    for (var c = 0; c < cutMarks.length; c++) {
+      var m = cutMarks[c];
+      ctx.strokeStyle = "rgba(110,64,24," + m.a + ")";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(m.x1, m.y1); ctx.lineTo(m.x2, m.y2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,240,210," + m.a * 0.6 + ")";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(m.x1, m.y1 + 2); ctx.lineTo(m.x2, m.y2 + 2); ctx.stroke();
+    }
+    // Garnish in the corners: lemon wedge + parsley
+    drawLemon(board.x + R * 1.15, board.y + board.h - R * 1.05, R * 0.72);
+    drawParsley(board.x + board.w - R * 1.1, board.y + R * 1.0, R * 0.8);
+    ctx.restore();
+
+    roundRect(board.x, board.y, board.w, board.h, 26);
+    ctx.strokeStyle = "rgba(110,64,24,0.55)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  function drawLemon(x, y, r) {
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(-0.5);
+    ctx.fillStyle = "#f7d038";
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fbe98a";
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.78, 0, Math.PI); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#f7d038"; ctx.lineWidth = 2.5;
+    for (var i = 0; i <= 4; i++) {
+      var a = Math.PI * i / 4;
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawParsley(x, y, r) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "#3d8b2f";
+    for (var i = 0; i < 7; i++) {
+      var a = i / 7 * Math.PI * 2;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45, r * 0.42, r * 0.26, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#55a83f";
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawChef() {
+    var cx = W / 2;
+    var headR = clamp(Math.min(W, H) * 0.105, 36, 60);
+    var bob = Math.sin(idleT * 2.2) * 3;
+    var cy = board.y - headR * 0.42 + bob;
+    if (sneeze > 0) cy += Math.sin(idleT * 40) * 2.5;
+
+    // Shoulders / coat
+    ctx.fillStyle = "#f7f4ec";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + headR * 1.28, headR * 1.55, headR * 0.95, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(90,90,90,0.35)"; ctx.lineWidth = 2.5; ctx.stroke();
+    // Neckerchief
+    ctx.fillStyle = "#e5484d";
+    ctx.beginPath();
+    ctx.moveTo(cx - headR * 0.42, cy + headR * 0.78);
+    ctx.lineTo(cx + headR * 0.42, cy + headR * 0.78);
+    ctx.lineTo(cx, cy + headR * 1.3);
+    ctx.closePath(); ctx.fill();
+
+    // Face
+    var faceGrad = ctx.createRadialGradient(cx - headR * 0.3, cy - headR * 0.3, headR * 0.2, cx, cy, headR * 1.15);
+    faceGrad.addColorStop(0, "#ffd9b3");
+    faceGrad.addColorStop(1, "#f2b183");
+    ctx.fillStyle = faceGrad;
+    ctx.beginPath(); ctx.arc(cx, cy, headR, 0, Math.PI * 2); ctx.fill();
+    // Ears
+    ctx.fillStyle = "#f2b183";
+    ctx.beginPath(); ctx.arc(cx - headR, cy + headR * 0.08, headR * 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + headR, cy + headR * 0.08, headR * 0.2, 0, Math.PI * 2); ctx.fill();
+    // Cheeks
+    ctx.fillStyle = "rgba(244,130,110,0.4)";
+    ctx.beginPath(); ctx.ellipse(cx - headR * 0.58, cy + headR * 0.34, headR * 0.22, headR * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + headR * 0.58, cy + headR * 0.34, headR * 0.22, headR * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Hat
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "rgba(120,120,120,0.3)"; ctx.lineWidth = 2;
+    var hatY = cy - headR * 0.72;
+    [[-0.55, -0.28, 0.52], [0, -0.5, 0.66], [0.55, -0.28, 0.52]].forEach(function (c) {
+      ctx.beginPath();
+      ctx.arc(cx + c[0] * headR, hatY + c[1] * headR, c[2] * headR, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    });
+    roundRect(cx - headR * 0.92, hatY - headR * 0.14, headR * 1.84, headR * 0.42, headR * 0.16);
+    ctx.fill(); ctx.stroke();
+
+    var lookX = clamp((tai.x - cx) / W, -0.5, 0.5) * headR * 0.34;
+    var lookY = clamp((tai.y - cy) / H, 0, 0.6) * headR * 0.3;
+    var eyeY = cy - headR * 0.05, eyeDX = headR * 0.36;
+
+    ctx.lineCap = "round";
+    if (sneeze > 0) {
+      // Squeezed-shut eyes + open mouth
+      ctx.strokeStyle = "#333"; ctx.lineWidth = headR * 0.07;
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        ctx.moveTo(cx + s * eyeDX - headR * 0.14, eyeY - headR * 0.1);
+        ctx.lineTo(cx + s * eyeDX + headR * 0.14, eyeY + headR * 0.08);
+        ctx.moveTo(cx + s * eyeDX - headR * 0.14, eyeY + headR * 0.08);
+        ctx.lineTo(cx + s * eyeDX + headR * 0.14, eyeY - headR * 0.1);
+        ctx.stroke();
+      });
+      ctx.fillStyle = "#8a3b2e";
+      ctx.beginPath(); ctx.ellipse(cx, cy + headR * 0.52, headR * 0.2, headR * 0.26, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "800 " + Math.round(headR * 0.52) + "px 'M PLUS Rounded 1c', sans-serif";
+      ctx.textAlign = "center";
+      ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 4;
+      var sneezeText = "ハクション！";
+      ctx.strokeText(sneezeText, cx + headR * 2.1, cy - headR * 0.2);
+      ctx.fillText(sneezeText, cx + headR * 2.1, cy - headR * 0.2);
+    } else {
+      // Eyes tracking the tai
+      [-1, 1].forEach(function (s) {
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.ellipse(cx + s * eyeDX, eyeY, headR * 0.17, headR * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#26221f";
+        ctx.beginPath(); ctx.arc(cx + s * eyeDX + lookX, eyeY + lookY, headR * 0.085, 0, Math.PI * 2); ctx.fill();
+      });
+      // Determined brows (steeper when angry)
+      var browTilt = angry > 0 ? 0.3 : 0.16;
+      ctx.strokeStyle = "#4a3220"; ctx.lineWidth = headR * 0.09;
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        ctx.moveTo(cx + s * eyeDX - s * headR * 0.2, eyeY - headR * 0.34);
+        ctx.lineTo(cx + s * eyeDX + s * headR * 0.2, eyeY - headR * (0.34 + browTilt));
+        ctx.stroke();
+      });
+      if (angry > 0) {
+        // Vein mark
+        ctx.strokeStyle = "#e5484d"; ctx.lineWidth = headR * 0.06;
+        var vx = cx + headR * 0.78, vy = cy - headR * 0.42;
+        ctx.beginPath();
+        ctx.moveTo(vx - headR * 0.12, vy); ctx.lineTo(vx + headR * 0.12, vy);
+        ctx.moveTo(vx, vy - headR * 0.12); ctx.lineTo(vx, vy + headR * 0.12);
+        ctx.stroke();
+      }
+      // Mustache + mouth
+      ctx.fillStyle = "#4a3220";
+      ctx.beginPath();
+      ctx.ellipse(cx - headR * 0.2, cy + headR * 0.42, headR * 0.26, headR * 0.11, 0.35, 0, Math.PI * 2);
+      ctx.ellipse(cx + headR * 0.2, cy + headR * 0.42, headR * 0.26, headR * 0.11, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#8a4a2e"; ctx.lineWidth = headR * 0.06;
+      ctx.beginPath();
+      if (state === "dying" || state === "over") {
+        ctx.arc(cx, cy + headR * 0.52, headR * 0.2, 0.15 * Math.PI, 0.85 * Math.PI);
+      } else {
+        ctx.arc(cx, cy + headR * 0.72, headR * 0.16, 1.15 * Math.PI, 1.85 * Math.PI);
+      }
+      ctx.stroke();
+    }
+    // Nose
+    ctx.fillStyle = "rgba(220,140,90,0.8)";
+    ctx.beginPath(); ctx.ellipse(cx, cy + headR * 0.24, headR * 0.11, headR * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawTai() {
+    var L = R * 3.3, Wd = R * 1.85;
+    var hopH = tai.hop * R * 0.78;
+    // Shadow
+    ctx.fillStyle = "rgba(80,45,10," + (0.32 - tai.hop * 0.13) + ")";
+    ctx.beginPath();
+    ctx.ellipse(tai.x + hopH * 0.35, tai.y + R * 0.62, L * (0.42 - tai.hop * 0.06), Wd * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(tai.x, tai.y - hopH);
+    ctx.rotate(tai.angle + (state === "dying" || state === "over"
+      ? Math.sin(tai.spin) * 0.7
+      : Math.sin(tai.flop) * 0.18)); // body wobbles with every flop
+    var stretch = tai.dashTime > 0 ? 1.22 : 1 + Math.sin(tai.flop * 2) * 0.08;
+    var squash = tai.dashTime > 0 ? 0.84 : 1 - Math.sin(tai.flop * 2) * 0.1;
+    var grow = 1 + tai.hop * 0.07;
+    ctx.scale(stretch * grow, squash * grow);
+    if (tai.invuln > 0 && state === "playing" && Math.floor(idleT * 14) % 2 === 0) ctx.globalAlpha = 0.4;
+    if (fever > 0) { ctx.shadowColor = "rgba(255,183,3,0.95)"; ctx.shadowBlur = 24; }
+
+    var wag = Math.sin(tai.flop * 1.6) * 0.85;
+
+    // Tail fin
+    ctx.save();
+    ctx.translate(-L * 0.46, 0); ctx.rotate(wag);
+    var tailGrad = ctx.createLinearGradient(0, -Wd * 0.5, 0, Wd * 0.5);
+    tailGrad.addColorStop(0, "#e5484d"); tailGrad.addColorStop(1, "#ff9d8a");
+    ctx.fillStyle = tailGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-L * 0.3, -Wd * 0.62, -L * 0.34, -Wd * 0.5);
+    ctx.quadraticCurveTo(-L * 0.2, 0, -L * 0.34, Wd * 0.5);
+    ctx.quadraticCurveTo(-L * 0.3, Wd * 0.62, 0, 0);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(160,40,45,0.5)"; ctx.lineWidth = 2;
+    for (var t = -2; t <= 2; t++) {
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-L * 0.18, t * Wd * 0.16, -L * 0.32, t * Wd * 0.24);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Dorsal fin
+    ctx.fillStyle = "rgba(229,72,77,0.85)";
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.3, -Wd * 0.3);
+    ctx.quadraticCurveTo(-L * 0.05, -Wd * 0.78, L * 0.22, -Wd * 0.42);
+    ctx.quadraticCurveTo(0, -Wd * 0.34, -L * 0.3, -Wd * 0.3);
+    ctx.fill();
+
+    // Body
+    var bodyGrad = ctx.createLinearGradient(0, -Wd / 2, 0, Wd / 2);
+    bodyGrad.addColorStop(0, "#d63a41");
+    bodyGrad.addColorStop(0.45, "#f06a5e");
+    bodyGrad.addColorStop(0.78, "#ffb3a0");
+    bodyGrad.addColorStop(1, "#ffe3d3");
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.moveTo(L * 0.52, 0);
+    ctx.quadraticCurveTo(L * 0.28, -Wd * 0.52, -L * 0.08, -Wd * 0.46);
+    ctx.quadraticCurveTo(-L * 0.4, -Wd * 0.34, -L * 0.5, 0);
+    ctx.quadraticCurveTo(-L * 0.4, Wd * 0.34, -L * 0.08, Wd * 0.46);
+    ctx.quadraticCurveTo(L * 0.28, Wd * 0.52, L * 0.52, 0);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(150,35,40,0.55)"; ctx.lineWidth = 2.5; ctx.stroke();
+
+    // Scales (clipped to body)
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = "rgba(255,235,220,0.5)"; ctx.lineWidth = 2;
+    var sr = R * 0.34;
+    for (var row = 0; row < 4; row++) {
+      for (var col = 0; col < 6; col++) {
+        var sx = -L * 0.38 + col * sr * 1.25 + (row % 2) * sr * 0.6;
+        var sy = -Wd * 0.34 + row * sr * 0.95;
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      }
+    }
+    // Belly shine
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(L * 0.05, Wd * 0.24, L * 0.3, Wd * 0.16, -0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Pectoral fin (flapping)
+    ctx.save();
+    ctx.translate(L * 0.14, Wd * 0.3);
+    ctx.rotate(0.7 + Math.sin(tai.flop * 2.6) * 0.75);
+    ctx.fillStyle = "rgba(255,140,120,0.9)";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-L * 0.16, Wd * 0.3, -L * 0.3, Wd * 0.34);
+    ctx.quadraticCurveTo(-L * 0.14, Wd * 0.1, 0, 0);
+    ctx.fill();
+    ctx.restore();
+
+    // Gill curve
+    ctx.strokeStyle = "rgba(150,35,40,0.6)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(L * 0.3, 0, Wd * 0.34, -1.15, 1.15);
+    ctx.stroke();
+
+    // Eye
+    var ex = L * 0.33, ey = -Wd * 0.14;
+    if (state === "dying" || state === "over") {
+      ctx.strokeStyle = "#333"; ctx.lineWidth = 3.5;
+      var er = R * 0.17;
+      ctx.beginPath();
+      ctx.moveTo(ex - er, ey - er); ctx.lineTo(ex + er, ey + er);
+      ctx.moveTo(ex - er, ey + er); ctx.lineTo(ex + er, ey - er);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(ex, ey, R * 0.24, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(150,35,40,0.5)"; ctx.lineWidth = 2; ctx.stroke();
+      // Pupil glances back toward danger (behind/above)
+      ctx.fillStyle = "#26221f";
+      ctx.beginPath(); ctx.arc(ex - R * 0.05, ey - R * 0.07, R * 0.115, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(ex - R * 0.09, ey - R * 0.12, R * 0.045, 0, Math.PI * 2); ctx.fill();
+      // Worried brow
+      ctx.strokeStyle = "#8f262c"; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ex - R * 0.24, ey - R * 0.34);
+      ctx.lineTo(ex + R * 0.2, ey - R * 0.22);
+      ctx.stroke();
+    }
+    // Mouth (little o, gasping wider mid-flop)
+    ctx.fillStyle = "#8f262c";
+    ctx.beginPath(); ctx.ellipse(L * 0.47, Wd * 0.06, R * 0.1, R * (0.11 + tai.hop * 0.1), 0, 0, Math.PI * 2); ctx.fill();
+    // Cheek
+    ctx.fillStyle = "rgba(255,120,120,0.45)";
+    ctx.beginPath(); ctx.ellipse(L * 0.3, Wd * 0.2, R * 0.2, R * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+
+    // Dizzy stars
+    if (state === "dying" || state === "over") {
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "800 " + Math.round(R * 0.85) + "px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      for (var s = 0; s < 3; s++) {
+        var sa = idleT * 3.4 + s * (Math.PI * 2 / 3);
+        ctx.fillText("★", tai.x + Math.cos(sa) * R * 1.25, tai.y - R * 1.5 + Math.sin(sa) * R * 0.32);
+      }
+      ctx.textBaseline = "alphabetic";
+    }
+  }
+
+  function drawKnife(x, y, angle, raise, alpha) {
+    var L = R * 3.7, bw = R * 0.95;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y - raise);
+    ctx.rotate(angle);
+    var sc = 1 + raise / (R * 9);
+    ctx.scale(sc, sc);
+    // Handle
+    ctx.fillStyle = "#5b3a22";
+    roundRect(-L * 0.5 - R * 1.25, -bw * 0.2, R * 1.3, bw * 0.42, bw * 0.2);
+    ctx.fill();
+    ctx.fillStyle = "#c9c9c9";
+    ctx.fillRect(-L * 0.5 - R * 0.14, -bw * 0.24, R * 0.16, bw * 0.5);
+    // Blade
+    var bladeGrad = ctx.createLinearGradient(0, -bw / 2, 0, bw / 2);
+    bladeGrad.addColorStop(0, "#f4f7f9");
+    bladeGrad.addColorStop(0.55, "#c7d2da");
+    bladeGrad.addColorStop(1, "#93a7b5");
+    ctx.fillStyle = bladeGrad;
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.5, -bw * 0.5);
+    ctx.lineTo(L * 0.34, -bw * 0.5);
+    ctx.quadraticCurveTo(L * 0.52, -bw * 0.28, L * 0.5, bw * 0.34);
+    ctx.lineTo(-L * 0.5, bw * 0.5);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(80,100,115,0.7)"; ctx.lineWidth = 2; ctx.stroke();
+    // Edge highlight
+    ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.46, bw * 0.42);
+    ctx.lineTo(L * 0.44, bw * 0.34);
+    ctx.stroke();
+    // Spine shine
+    ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.42, -bw * 0.32);
+    ctx.lineTo(L * 0.28, -bw * 0.32);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawChops() {
+    for (var i = 0; i < chops.length; i++) {
+      var c = chops[i];
+      var L = R * 3.7;
+      var x1 = c.x - Math.cos(c.angle) * L / 2, y1 = c.y - Math.sin(c.angle) * L / 2;
+      var x2 = c.x + Math.cos(c.angle) * L / 2, y2 = c.y + Math.sin(c.angle) * L / 2;
+      if (c.phase === "warn") {
+        var p = c.t / c.warn;
+        // Danger capsule
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "rgba(229,72,77," + (0.2 + p * 0.3 + Math.sin(idleT * 16) * 0.06) + ")";
+        ctx.lineWidth = R * 1.7;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.strokeStyle = "rgba(200,30,40,0.9)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([9, 8]);
+        ctx.lineDashOffset = -idleT * 60;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.setLineDash([]);
+        // Exclamation
+        ctx.fillStyle = "#c81e28";
+        ctx.font = "800 " + Math.round(R * (0.9 + p * 0.35)) + "px 'M PLUS Rounded 1c', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("！", c.x, c.y - R * 1.35);
+        ctx.restore();
+        // Knife hovering, rising then about to slam
+        var raise = R * (2.6 - p * 0.7) + Math.sin(idleT * 20) * 2 * p;
+        drawKnife(c.x, c.y, c.angle, raise, 0.96);
+      } else {
+        // Strike: knife on the board + impact lines
+        drawKnife(c.x, c.y, c.angle, 0, 1);
+        var ip = 1 - c.t / 0.34;
+        ctx.save();
+        ctx.strokeStyle = "rgba(255,255,255," + ip * 0.9 + ")";
+        ctx.lineWidth = 3.5; ctx.lineCap = "round";
+        for (var s = 0; s < 7; s++) {
+          var a = c.angle + Math.PI / 2 + (s - 3) * 0.42;
+          var r1 = R * 0.7, r2 = R * (1.5 + (1 - ip) * 0.9);
+          ctx.beginPath();
+          ctx.moveTo(c.x + Math.cos(a) * r1, c.y + Math.sin(a) * r1);
+          ctx.lineTo(c.x + Math.cos(a) * r2, c.y + Math.sin(a) * r2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+    // Decorative hovering knife on the title screen
+    if (state === "title") {
+      drawKnife(board.x + board.w * 0.82, board.y + board.h * 0.2, 0.5,
+        R * 1.7 + Math.sin(idleT * 2.6) * R * 0.3, 0.95);
+    }
+  }
+
+  function drawHands() {
+    for (var i = 0; i < hands.length; i++) {
+      var h = hands[i];
+      var closing = h.phase === "track" ? (h.t / h.track) * 0.45
+        : h.phase === "grab" ? 0.45 + (h.t / 0.3) * 0.55
+        : 1 - h.t / 0.45;
+      closing = clamp(closing, 0, 1);
+
+      if (h.phase === "track") {
+        // Target ring + shrinking timing ring
+        ctx.save();
+        ctx.strokeStyle = "rgba(230,140,30,0.85)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 7]);
+        ctx.lineDashOffset = idleT * 40;
+        ctx.beginPath(); ctx.arc(h.x, h.y, R * 1.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "rgba(200,30,40,0.8)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, R * 1.5 * (1 - h.t / h.track) + R * 0.25, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      var dx = h.x - h.ax, dy = h.y - h.ay;
+      var d = Math.max(Math.sqrt(dx * dx + dy * dy), 1);
+      var ux = dx / d, uy = dy / d;
+      var wristX = h.x - ux * R * 0.9, wristY = h.y - uy * R * 0.9;
+
+      ctx.save();
+      ctx.lineCap = "round";
+      // Sleeve
+      ctx.strokeStyle = "#f7f4ec";
+      ctx.lineWidth = R * 1.35;
+      ctx.beginPath();
+      ctx.moveTo(h.ax, h.ay);
+      ctx.lineTo(h.ax + (wristX - h.ax) * 0.62, h.ay + (wristY - h.ay) * 0.62);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(120,120,120,0.35)";
+      ctx.lineWidth = R * 1.35;
+      ctx.beginPath();
+      var cuffX = h.ax + (wristX - h.ax) * 0.62, cuffY = h.ay + (wristY - h.ay) * 0.62;
+      ctx.moveTo(cuffX - uy * R * 0.6, cuffY + ux * R * 0.6);
+      ctx.lineTo(cuffX + uy * R * 0.6, cuffY - ux * R * 0.6);
+      ctx.stroke();
+      // Forearm
+      ctx.strokeStyle = "#f2b183";
+      ctx.lineWidth = R * 0.95;
+      ctx.beginPath();
+      ctx.moveTo(cuffX, cuffY);
+      ctx.lineTo(wristX, wristY);
+      ctx.stroke();
+
+      // Palm
+      var palmGrad = ctx.createRadialGradient(h.x - R * 0.3, h.y - R * 0.3, R * 0.2, h.x, h.y, R * 1.2);
+      palmGrad.addColorStop(0, "#ffd9b3");
+      palmGrad.addColorStop(1, "#eda06e");
+      ctx.fillStyle = palmGrad;
+      ctx.beginPath();
+      ctx.ellipse(h.x, h.y, R * 0.92, R * 0.82, Math.atan2(uy, ux), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(170,100,55,0.55)"; ctx.lineWidth = 2.5; ctx.stroke();
+
+      // Fingers curling in
+      ctx.strokeStyle = "#f6bd8d";
+      ctx.lineWidth = R * 0.42;
+      var baseA = Math.atan2(uy, ux);
+      for (var f = 0; f < 5; f++) {
+        var spreadA = baseA + (f - 2) * 0.52 * (1 - closing * 0.55);
+        var fl = R * (1.25 - closing * 0.62) * (f === 0 || f === 4 ? 0.78 : 1);
+        var fx = h.x + Math.cos(spreadA) * R * 0.72;
+        var fy = h.y + Math.sin(spreadA) * R * 0.72;
+        var tipX = fx + Math.cos(spreadA - (f - 2) * 0.16 * closing) * fl;
+        var tipY = fy + Math.sin(spreadA - (f - 2) * 0.16 * closing) * fl;
+        ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(tipX, tipY); ctx.stroke();
+        ctx.fillStyle = "#f6bd8d";
+        ctx.beginPath(); ctx.arc(tipX, tipY, R * 0.21, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawPickups() {
+    var i;
+    for (i = 0; i < drops.length; i++) {
+      var d = drops[i];
+      var bob = Math.sin(idleT * 4 + i * 2.1) * 4;
+      var fade = d.life - d.t < 1.2 ? (Math.floor(idleT * 8) % 2 ? 0.35 : 0.9) : 1;
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(d.x, d.y + bob);
+      ctx.shadowColor = "rgba(80,190,255,0.9)"; ctx.shadowBlur = 14;
+      var g = ctx.createLinearGradient(0, -R * 0.8, 0, R * 0.7);
+      g.addColorStop(0, "#bdeaff"); g.addColorStop(1, "#2f9be8");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -R * 0.85);
+      ctx.quadraticCurveTo(R * 0.62, -R * 0.05, R * 0.52, R * 0.32);
+      ctx.quadraticCurveTo(R * 0.4, R * 0.78, 0, R * 0.78);
+      ctx.quadraticCurveTo(-R * 0.4, R * 0.78, -R * 0.52, R * 0.32);
+      ctx.quadraticCurveTo(-R * 0.62, -R * 0.05, 0, -R * 0.85);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.beginPath(); ctx.ellipse(-R * 0.18, R * 0.18, R * 0.13, R * 0.24, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    if (wasabi) {
+      var wb = Math.sin(idleT * 5) * 3;
+      var wfade = wasabi.life - wasabi.t < 1.2 ? (Math.floor(idleT * 8) % 2 ? 0.35 : 0.95) : 1;
+      ctx.save();
+      ctx.globalAlpha = wfade;
+      ctx.translate(wasabi.x, wasabi.y + wb);
+      ctx.shadowColor = "rgba(120,200,80,0.9)"; ctx.shadowBlur = 16;
+      ctx.fillStyle = "#6db84a";
+      ctx.beginPath();
+      ctx.moveTo(-R * 0.75, R * 0.55);
+      ctx.quadraticCurveTo(-R * 0.8, -R * 0.2, -R * 0.3, -R * 0.42);
+      ctx.quadraticCurveTo(-R * 0.1, -R * 0.85, R * 0.22, -R * 0.6);
+      ctx.quadraticCurveTo(R * 0.78, -R * 0.45, R * 0.75, R * 0.55);
+      ctx.quadraticCurveTo(0, R * 0.8, -R * 0.75, R * 0.55);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(50,110,35,0.7)"; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-R * 0.4, R * 0.4);
+      ctx.quadraticCurveTo(0, -R * 0.1, R * 0.42, R * 0.38);
+      ctx.stroke();
+      ctx.fillStyle = "#8fd46a";
+      ctx.beginPath(); ctx.ellipse(-R * 0.2, -R * 0.28, R * 0.2, R * 0.12, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawParticles() {
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      var a = 1 - p.t / p.life;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(p.x, p.y);
+      ctx.fillStyle = p.color;
+      if (p.shape === "scale") {
+        ctx.rotate(p.rot);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size, p.size * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.arc(0, 0, p.size * (0.5 + a * 0.5), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawPopups() {
+    ctx.save();
+    ctx.textAlign = "center";
+    for (var i = 0; i < popups.length; i++) {
+      var p = popups[i];
+      var t = p.t / p.life;
+      var scale = t < 0.18 ? 0.6 + (t / 0.18) * 0.55 : 1.15 - Math.min((t - 0.18) * 0.5, 0.15);
+      ctx.globalAlpha = t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
+      ctx.font = "800 " + Math.round(p.size * scale) + "px 'M PLUS Rounded 1c', sans-serif";
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "rgba(255,250,238,0.95)";
+      var y = p.y - t * 44;
+      ctx.strokeText(p.text, p.x, y);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x, y);
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (shake > 0) {
+      ctx.translate(rand(-shake, shake), rand(-shake, shake));
+    }
+    drawBackground();
+    drawPickups();
+    drawTai();
+    drawChops();
+    drawHands();
+    drawChef();
+    drawParticles();
+    drawPopups();
+    if (hurtFlash > 0) {
+      var vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72);
+      vg.addColorStop(0, "rgba(220,40,40,0)");
+      vg.addColorStop(1, "rgba(220,40,40," + hurtFlash * 0.55 + ")");
+      ctx.fillStyle = vg;
+      ctx.fillRect(-20, -20, W + 40, H + 40);
+    }
+    if (fever > 0 && state === "playing") {
+      ctx.strokeStyle = "rgba(255,183,3," + (0.5 + Math.sin(idleT * 8) * 0.25) + ")";
+      ctx.lineWidth = 6;
+      roundRect(board.x + 4, board.y + 4, board.w - 8, board.h - 8, 22);
+      ctx.stroke();
+    }
+  }
+
+  /* ---------------- Input ---------------- */
+  function pointerPos(e) {
+    var rect = canvas.getBoundingClientRect();
+    var x = e.clientX - rect.left;
+    var y = e.clientY - rect.top;
+    if (e.pointerType === "touch") y -= 58; // keep the tai visible above the finger
+    return { x: x, y: y };
+  }
+  canvas.addEventListener("pointerdown", function (e) {
+    ensureAudio();
+    if (state !== "playing") return;
+    e.preventDefault();
+    var now = performance.now();
+    if (now - pointer.lastTap < 300) tryDash();
+    pointer.lastTap = now;
+    var p = pointerPos(e);
+    pointer.active = true; pointer.x = p.x; pointer.y = p.y; pointer.type = e.pointerType;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  canvas.addEventListener("pointermove", function (e) {
+    if (!pointer.active) return;
+    var p = pointerPos(e);
+    pointer.x = p.x; pointer.y = p.y;
+  });
+  function endPointer() { pointer.active = false; }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  var keyMap = {
+    ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down",
+    a: "left", d: "right", w: "up", s: "down",
+    A: "left", D: "right", W: "up", S: "down"
+  };
+  window.addEventListener("keydown", function (e) {
+    if (keyMap[e.key]) { keys[keyMap[e.key]] = true; e.preventDefault(); ensureAudio(); }
+    if (e.key === " " || e.key === "Shift") {
+      e.preventDefault();
+      if (state === "playing") tryDash();
+      else if (state === "title" || state === "over") startGame();
+    }
+    if (e.key === "Enter" && (state === "title" || state === "over")) startGame();
+  });
+  window.addEventListener("keyup", function (e) {
+    if (keyMap[e.key]) keys[keyMap[e.key]] = false;
+  });
+
+  dashBtn.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    tryDash();
+  });
+  document.getElementById("start-btn").addEventListener("click", startGame);
+  document.getElementById("retry-btn").addEventListener("click", startGame);
+
+  var soundBtn = document.getElementById("sound-btn");
+  soundBtn.addEventListener("click", function () {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? "音 ON" : "音 OFF";
+    soundBtn.setAttribute("aria-pressed", String(soundOn));
+    if (soundOn) { ensureAudio(); sfx.drop(); }
+  });
+
+  document.getElementById("share-btn").addEventListener("click", function () {
+    var text = "鯛ゲームで" + time.toFixed(1) + "秒逃げ切って" + Math.floor(score) +
+      "点！称号『" + rankFor(time) + "』 捌かれる前に逃げろ！";
+    var msg = document.getElementById("copy-msg");
+    function done() { msg.textContent = "コピーしました！貼ってシェアしてね"; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done, msg); });
+    } else {
+      fallbackCopy(text, done, msg);
+    }
+  });
+  function fallbackCopy(text, done, msg) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      if (document.execCommand("copy")) done();
+      else msg.textContent = text;
+    } catch (err) {
+      msg.textContent = text;
+    }
+    document.body.removeChild(ta);
+  }
+
+  /* ---------------- Loop ---------------- */
+  resize();
+  tai.x = board.x + board.w / 2;
+  tai.y = board.y + board.h * 0.46;
+  updateHearts();
+  updateHud(true);
+
+  var lastTs = performance.now();
+  function frame(ts) {
+    var dt = Math.min((ts - lastTs) / 1000, 0.05);
+    lastTs = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // Show session best on the title screen after a run.
+  setInterval(function () {
+    bestLine.textContent = best > 0 ? "このセッションのベスト：" + best + "点" : "";
+  }, 600);
+})();
+</script>
+</body>
+</html>

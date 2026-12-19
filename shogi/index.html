@@ -1,0 +1,1165 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="description" content="駒を選んで長押し、直線ビームでぶっ飛ばせ！" />
+<link rel="icon" href="data:," />
+<title>ぶっとんだ将棋ゲーム</title>
+<style>
+  * {
+    box-sizing: border-box; -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-user-drag: none;
+  }
+  html, body { margin: 0; padding: 0; touch-action: manipulation; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+    background:
+      radial-gradient(120% 60% at 50% -10%, #3b2a7a 0%, transparent 60%),
+      radial-gradient(90% 50% at 90% 110%, #5c1a3a 0%, transparent 55%),
+      #14102e;
+    color: #f4f0ff;
+    min-height: 100dvh;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    overflow-x: hidden;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #38e1ff; outline-offset: 2px; }
+
+  main { max-width: 600px; margin: 0 auto; padding: 14px 12px 8px; }
+  .catch {
+    text-align: center; margin: 2px 0 10px;
+    font-size: clamp(19px, 5.4vw, 26px); font-weight: 800; letter-spacing: .04em; line-height: 1.35;
+  }
+  .catch .beam-word { color: #38e1ff; text-shadow: 0 0 14px rgba(56,225,255,.75); }
+  .catch .red { color: #ff5a4e; }
+
+  .status {
+    display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center;
+    margin-bottom: 8px; font-size: 13px; font-weight: 700;
+  }
+  .chip {
+    background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 999px; padding: 5px 11px; white-space: nowrap;
+  }
+  .chip.turn-you { background: #e63b2e; border-color: #ff8a7d; }
+  .chip.turn-cpu { background: #2b3a8f; border-color: #5f74e8; }
+  .energy-wrap { display: flex; align-items: center; gap: 6px; }
+  .energy-bar {
+    width: 92px; height: 12px; border-radius: 999px; overflow: hidden;
+    background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.25);
+  }
+  .energy-fill {
+    height: 100%; width: 20%;
+    background: linear-gradient(90deg, #1fb6ff, #38e1ff 55%, #ffe45e);
+    transition: width .35s ease;
+  }
+
+  .hand-row {
+    display: flex; align-items: center; gap: 6px; min-height: 42px;
+    padding: 3px 2px; font-size: 12px; font-weight: 700; color: #cfc6ff;
+  }
+  .hand-row .hand-label { flex: 0 0 auto; }
+  .hand-pieces { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .hand-empty { color: rgba(255,255,255,.4); font-weight: 400; }
+  .hand-piece {
+    position: relative; min-width: 40px; min-height: 40px; padding: 4px 8px;
+    border: 2px solid #b98a3e; border-radius: 8px;
+    background: linear-gradient(160deg, #ffe9b8, #f2c96d);
+    color: #3a2405; font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+    font-size: 19px; font-weight: 800; line-height: 1;
+  }
+  .hand-piece .count {
+    position: absolute; right: -6px; top: -7px;
+    background: #e63b2e; color: #fff; border-radius: 999px;
+    font-family: inherit; font-size: 11px; font-weight: 800; padding: 2px 6px;
+  }
+  .hand-piece.selected { border-color: #38e1ff; box-shadow: 0 0 0 2px #38e1ff, 0 0 16px rgba(56,225,255,.8); }
+  .hand-piece.enemy { transform: rotate(180deg); background: linear-gradient(160deg, #d8dcff, #a9b4f2); border-color: #5f74e8; color: #141a4d; cursor: default; }
+  .hand-piece.enemy .count { transform: rotate(180deg); }
+
+  .board-wrap { position: relative; width: min(96vw, 540px); margin: 2px auto; touch-action: manipulation; }
+  .cell, .hand-piece, .sub-btn, .result-btn { touch-action: manipulation; }
+  .board {
+    display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(7, 1fr);
+    aspect-ratio: 1 / 1; width: 100%;
+    background:
+      repeating-linear-gradient(93deg, rgba(120,72,10,.14) 0 3px, transparent 3px 26px),
+      linear-gradient(150deg, #eec27a, #d9a441 55%, #c78f2e);
+    border: 5px solid #6e4510; border-radius: 10px;
+    box-shadow: 0 14px 34px rgba(0,0,0,.55), inset 0 0 0 2px rgba(255,240,200,.5);
+    overflow: hidden;
+  }
+  .board.shake { animation: shake .38s ease; }
+  @keyframes shake {
+    0%,100% { transform: translate(0,0); } 20% { transform: translate(-5px,2px); }
+    40% { transform: translate(5px,-2px); } 60% { transform: translate(-4px,-1px); } 80% { transform: translate(3px,1px); }
+  }
+  .cell {
+    position: relative; border: 0; border-right: 1.5px solid rgba(90,55,8,.65); border-bottom: 1.5px solid rgba(90,55,8,.65);
+    background: transparent; padding: 0; min-height: 0; display: grid; place-items: center;
+  }
+  .cell:nth-child(7n) { border-right: 0; }
+  .cell:nth-child(n+43) { border-bottom: 0; }
+  .cell.last-move { background: rgba(255,228,94,.45); }
+  .cell.selected { background: rgba(56,225,255,.5); }
+  .cell.beam-preview { background: rgba(56,225,255,.42); box-shadow: inset 0 0 14px rgba(56,225,255,.9); }
+  .cell.beam-target { background: rgba(230,59,46,.55); box-shadow: inset 0 0 16px rgba(230,59,46,.95); }
+  .cell.king-danger { animation: dangerPulse .8s ease-in-out infinite alternate; }
+  @keyframes dangerPulse { from { background: rgba(230,59,46,.18); } to { background: rgba(230,59,46,.55); } }
+  .cell .dot {
+    position: absolute; width: 30%; height: 30%; border-radius: 50%;
+    background: rgba(20,90,40,.55); pointer-events: none; z-index: 2;
+  }
+  .cell .ring {
+    position: absolute; inset: 4%; border: 4px solid rgba(230,59,46,.85); border-radius: 50%;
+    pointer-events: none; z-index: 2;
+  }
+  .piece {
+    width: 86%; height: 92%; display: grid; place-items: center; pointer-events: none;
+    clip-path: polygon(50% 0%, 88% 16%, 100% 100%, 0% 100%, 12% 16%);
+    background: linear-gradient(165deg, #fff3cf, #f2c96d 70%, #dfae4e);
+    color: #2e1c04; font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+    font-weight: 900; font-size: clamp(19px, 6.2vw, 34px); line-height: 1;
+    filter: drop-shadow(0 2px 2px rgba(60,35,0,.45));
+    position: relative; z-index: 1;
+  }
+  .piece.enemy { transform: rotate(180deg); background: linear-gradient(165deg, #e6e9ff, #a9b4f2 70%, #8796e8); color: #10164a; }
+  .piece.promoted { color: #c81e12; }
+  .piece.enemy.promoted { color: #b3005e; }
+  .piece.two-chars { font-size: clamp(13px, 4.2vw, 23px); letter-spacing: -.08em; }
+  .piece.just-moved { animation: pop .28s ease; }
+  @keyframes pop { 0% { scale: 1.28; } 100% { scale: 1; } }
+  .stun-badge {
+    position: absolute; right: 1px; top: 1px; z-index: 3; pointer-events: none;
+    background: #5b2ee5; color: #fff; font-size: 10px; font-weight: 800;
+    border-radius: 999px; padding: 2px 5px; line-height: 1.2;
+  }
+  .beam-line {
+    position: absolute; width: 14px; margin-left: -7px; z-index: 5; pointer-events: none;
+    background: linear-gradient(90deg, transparent, #bffbff 30%, #38e1ff 50%, #bffbff 70%, transparent);
+    box-shadow: 0 0 22px 6px rgba(56,225,255,.85), 0 0 46px 14px rgba(56,225,255,.4);
+    border-radius: 999px; opacity: 0;
+  }
+  .beam-line.firing { animation: beamFire .5s ease-out forwards; }
+  @keyframes beamFire { 0% { opacity: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+  .particle {
+    position: absolute; z-index: 6; pointer-events: none; border-radius: 50%;
+    animation: particleFly .65s ease-out forwards;
+  }
+  @keyframes particleFly {
+    from { transform: translate(0,0) scale(1); opacity: 1; }
+    to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; }
+  }
+  .event-banner {
+    position: absolute; inset: auto 6% 42% 6%; z-index: 8; text-align: center; pointer-events: none;
+    background: rgba(20,10,50,.92); border: 2px solid #ffe45e; border-radius: 14px;
+    padding: 12px 10px; font-weight: 900; font-size: clamp(16px, 4.8vw, 22px); line-height: 1.4;
+    opacity: 0; transform: scale(.85); transition: opacity .2s ease, transform .2s ease;
+  }
+  .event-banner.show { opacity: 1; transform: scale(1); }
+  .event-banner small { display: block; font-size: 13px; font-weight: 700; color: #ffe45e; margin-top: 2px; }
+
+  .message {
+    min-height: 44px; display: grid; place-items: center; text-align: center;
+    font-size: 14.5px; font-weight: 700; line-height: 1.45; padding: 4px 6px; color: #efeaff;
+  }
+  .message .warn { color: #ff8a7d; }
+
+  .controls {
+    position: sticky; bottom: 0; z-index: 10;
+    padding: 8px 2px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background: linear-gradient(180deg, transparent, rgba(20,16,46,.94) 26%);
+  }
+  .beam-btn {
+    position: relative; display: block; width: 100%; min-height: 62px; overflow: hidden;
+    border: 3px solid #38e1ff; border-radius: 16px;
+    background: rgba(10,40,70,.85); color: #dffaff;
+    font-size: clamp(17px, 5vw, 21px); font-weight: 900; letter-spacing: .03em;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .beam-btn:disabled { border-color: rgba(255,255,255,.25); color: rgba(255,255,255,.45); background: rgba(255,255,255,.06); cursor: default; }
+  .beam-btn .charge-fill {
+    position: absolute; inset: 0 auto 0 0; width: 0%;
+    background: linear-gradient(90deg, #1fb6ff, #38e1ff 55%, #ffe45e 85%, #ff5a4e);
+    opacity: .85; pointer-events: none;
+  }
+  .beam-btn.overheating { border-color: #ff5a4e; animation: overheat .16s ease-in-out infinite alternate; }
+  @keyframes overheat { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
+  .beam-btn .beam-label { position: relative; z-index: 1; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+  .sub-controls { display: flex; gap: 8px; margin-top: 8px; }
+  .sub-btn {
+    flex: 1; min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 800;
+    border: 1.5px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #f4f0ff;
+  }
+  .sub-btn:active { background: rgba(255,255,255,.22); }
+
+  details.rules {
+    margin: 10px 2px 18px; background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.16); border-radius: 14px; padding: 4px 14px;
+  }
+  details.rules summary { min-height: 44px; display: flex; align-items: center; font-weight: 800; cursor: pointer; }
+  details.rules ul { margin: 4px 0 12px; padding-left: 20px; line-height: 1.75; font-size: 14px; }
+  details.rules b { color: #ffe45e; }
+
+  .result-overlay {
+    position: fixed; inset: 0; z-index: 30; display: none;
+    background: rgba(8,5,26,.78); padding: 18px;
+    align-items: flex-start; justify-content: center; overflow-y: auto;
+  }
+  .result-overlay.show { display: flex; }
+  .result-card {
+    width: min(430px, 100%); max-height: calc(100dvh - 36px); overflow-y: auto; margin: auto;
+    background: linear-gradient(165deg, #2c2166, #1b1445);
+    border: 2.5px solid #ffe45e; border-radius: 22px; padding: 22px 20px;
+    text-align: center; box-shadow: 0 22px 60px rgba(0,0,0,.6);
+  }
+  .result-title { font-size: clamp(30px, 9vw, 42px); font-weight: 900; margin: 0 0 4px; line-height: 1.2; }
+  .result-sub { margin: 0 0 14px; color: #cfc6ff; font-weight: 700; font-size: 14px; line-height: 1.5; }
+  .result-score-label { font-size: 13px; font-weight: 800; color: #ffe45e; letter-spacing: .18em; }
+  .result-score {
+    font-size: clamp(36px, 12vw, 58px); max-width: 100%; font-weight: 900; line-height: 1.15;
+    font-variant-numeric: tabular-nums; word-break: break-all;
+  }
+  .result-stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 18px;
+  }
+  .result-stats div { background: rgba(255,255,255,.09); border-radius: 12px; padding: 9px 4px; }
+  .result-stats b { display: block; font-size: 21px; font-variant-numeric: tabular-nums; }
+  .result-stats span { font-size: 11.5px; color: #cfc6ff; font-weight: 700; }
+  .result-btn {
+    display: block; width: 100%; min-height: 52px; margin-top: 9px; border-radius: 14px;
+    font-size: 16.5px; font-weight: 900; border: 0;
+  }
+  .result-btn.primary { background: #e63b2e; color: #fff; }
+  .result-btn.secondary { background: rgba(255,255,255,.14); color: #f4f0ff; border: 1.5px solid rgba(255,255,255,.35); }
+  @media (prefers-reduced-motion: reduce) {
+    .board.shake, .piece.just-moved, .beam-btn.overheating { animation: none; }
+    .cell.king-danger { animation: none; background: rgba(230,59,46,.4); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <p class="catch">駒を選んで長押し、<span class="beam-word">直線ビーム</span>で<span class="red">ぶっ飛ばせ！</span></p>
+
+  <div class="status" aria-label="対局の状態">
+    <span class="chip turn-you" id="turnChip">あなたの番</span>
+    <span class="chip">スコア <span id="scoreVal">0</span></span>
+    <span class="chip"><span id="turnVal">1</span>手目</span>
+    <span class="chip energy-wrap">⚡エネルギー
+      <span class="energy-bar"><span class="energy-fill" id="energyFill" style="display:block"></span></span>
+      <span id="energyVal">20</span>
+    </span>
+  </div>
+
+  <div class="hand-row" aria-label="相手の持ち駒">
+    <span class="hand-label">相手の持ち駒</span>
+    <div class="hand-pieces" id="enemyHand"></div>
+  </div>
+
+  <div class="board-wrap" id="boardWrap">
+    <div class="board" id="board" role="grid" aria-label="将棋盤"></div>
+    <div class="beam-line" id="beamLine"></div>
+    <div class="event-banner" id="eventBanner"></div>
+  </div>
+
+  <div class="hand-row" aria-label="あなたの持ち駒">
+    <span class="hand-label">あなたの持ち駒</span>
+    <div class="hand-pieces" id="playerHand"></div>
+  </div>
+
+  <p class="message" id="message" aria-live="polite"></p>
+
+  <div class="controls">
+    <button type="button" class="beam-btn" id="beamBtn" disabled>
+      <span class="charge-fill" id="chargeFill"></span>
+      <span class="beam-label" id="beamLabel">駒を選ぶとビームがためられる</span>
+    </button>
+    <div class="sub-controls">
+      <button type="button" class="sub-btn" id="restartBtn">最初から</button>
+      <button type="button" class="sub-btn" id="soundBtn" aria-pressed="true">音：オン</button>
+      <button type="button" class="sub-btn" id="resignBtn">投了</button>
+    </div>
+  </div>
+
+  <details class="rules">
+    <summary>遊び方（30秒で読める）</summary>
+    <ul>
+      <li>駒をタップすると動ける場所が出る。タップで移動。相手の<b>王将を取れば勝ち</b>。</li>
+      <li>駒を選んだら下のボタンを<b>長押しでためて、離すと正面に直線ビーム</b>。長くためるほど遠くまで届く（1マスにつきエネルギー10）。</li>
+      <li>ビームは最初に当たった駒を吹き飛ばす（味方にも当たる！）。撃った駒は次の自分の番は気絶して動けない。</li>
+      <li><b>ためすぎると暴発</b>して、撃った駒が長く気絶する。ゲージが赤くなったら離そう。</li>
+      <li>エネルギーは毎ターン+12、駒を取ると+8。相手もビームを撃ってくる。王将と同じ列に相手の駒がいたら要注意（赤く光る）。</li>
+      <li>取った駒は持ち駒として空きマスに打てる。敵陣（上2段）に入ると自動で成る。</li>
+      <li>5手ごとに<b>ぶっとんだイベント</b>が発生する。何が起きるかはお楽しみ。</li>
+    </ul>
+  </details>
+  <p style="text-align:center"><a href="../" style="color:#cfc6ff;font-weight:700">← ホーム</a> · <a href="en/" style="color:#cfc6ff;font-weight:700">English</a></p>
+</main>
+
+<div class="result-overlay" id="resultOverlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+  <div class="result-card">
+    <h2 class="result-title" id="resultTitle">勝ち！</h2>
+    <p class="result-sub" id="resultSub"></p>
+    <div class="result-score-label">スコア</div>
+    <div class="result-score" id="resultScore">0</div>
+    <div class="result-stats">
+      <div><b id="statTurns">0</b><span>手数</span></div>
+      <div><b id="statCaptures">0</b><span>取った駒</span></div>
+      <div><b id="statBeams">0</b><span>ビーム命中</span></div>
+    </div>
+    <button type="button" class="result-btn primary" id="rematchBtn">もう一局</button>
+    <button type="button" class="result-btn secondary" id="copyBtn">結果をコピーしてシェア</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var SIZE = 7;
+  var VALUES = { "歩": 100, "香": 300, "桂": 320, "銀": 450, "金": 500, "角": 800, "飛": 900, "王": 100000 };
+  var PROMOTED_NAME = { "歩": "と", "香": "成香", "桂": "成桂", "銀": "成銀", "角": "馬", "飛": "龍" };
+  var PROMOTABLE = { "歩": 1, "香": 1, "桂": 1, "銀": 1, "角": 1, "飛": 1 };
+  var HAND_ORDER = ["飛", "角", "金", "銀", "桂", "香", "歩"];
+
+  var board, hands, energy, selected, selectedHand, legalTargets;
+  var turnCount, score, captures, beamHits, gameOver, locked, lastMove, gameId = 0;
+  var charging = null, soundOn = true, audioCtx = null, chargeOsc = null, chargeGain = null;
+
+  var boardEl = document.getElementById("board");
+  var boardWrap = document.getElementById("boardWrap");
+  var beamLine = document.getElementById("beamLine");
+  var eventBanner = document.getElementById("eventBanner");
+  var messageEl = document.getElementById("message");
+  var beamBtn = document.getElementById("beamBtn");
+  var beamLabel = document.getElementById("beamLabel");
+  var chargeFill = document.getElementById("chargeFill");
+
+  function inBoard(r, c) { return r >= 0 && r < SIZE && c >= 0 && c < SIZE; }
+  function fwd(owner) { return owner === "P" ? -1 : 1; }
+  function pieceValue(p) { return VALUES[p.type] + (p.promoted ? 200 : 0); }
+  function displayName(p) { return p.promoted ? PROMOTED_NAME[p.type] : p.type; }
+  function cloneBoard(b) {
+    return b.map(function (row) {
+      return row.map(function (p) { return p ? { type: p.type, owner: p.owner, promoted: p.promoted, stun: p.stun } : null; });
+    });
+  }
+
+  function newGame() {
+    gameId++;
+    board = [];
+    for (var r = 0; r < SIZE; r++) { board.push([null, null, null, null, null, null, null]); }
+    var enemyBack = ["香", "桂", "銀", "王", "金", "角", "飛"];
+    var playerBack = ["飛", "角", "金", "王", "銀", "桂", "香"];
+    for (var c = 0; c < SIZE; c++) {
+      board[0][c] = { type: enemyBack[c], owner: "E", promoted: false, stun: 0 };
+      board[1][c] = { type: "歩", owner: "E", promoted: false, stun: 0 };
+      board[5][c] = { type: "歩", owner: "P", promoted: false, stun: 0 };
+      board[6][c] = { type: playerBack[c], owner: "P", promoted: false, stun: 0 };
+    }
+    hands = { P: [], E: [] };
+    energy = { P: 20, E: 20 };
+    selected = null; selectedHand = null; legalTargets = [];
+    turnCount = 1; score = 0; captures = 0; beamHits = 0;
+    gameOver = false; locked = false; lastMove = null; charging = null;
+    document.getElementById("resultOverlay").classList.remove("show");
+    setMessage("駒をタップして移動。選んだ駒は長押しビームも撃てるよ。");
+    render();
+  }
+
+  /* ---------- move generation ---------- */
+  function movePatterns(p) {
+    var f = fwd(p.owner);
+    var goldSteps = [[f,-1],[f,0],[f,1],[0,-1],[0,1],[-f,0]];
+    if (p.promoted) {
+      if (p.type === "角") return { steps: [[1,0],[-1,0],[0,1],[0,-1]], slides: [[1,1],[1,-1],[-1,1],[-1,-1]] };
+      if (p.type === "飛") return { steps: [[1,1],[1,-1],[-1,1],[-1,-1]], slides: [[1,0],[-1,0],[0,1],[0,-1]] };
+      return { steps: goldSteps, slides: [] };
+    }
+    switch (p.type) {
+      case "歩": return { steps: [[f,0]], slides: [] };
+      case "香": return { steps: [], slides: [[f,0]] };
+      case "桂": return { steps: [[2*f,-1],[2*f,1]], slides: [] };
+      case "銀": return { steps: [[f,-1],[f,0],[f,1],[-f,-1],[-f,1]], slides: [] };
+      case "金": return { steps: goldSteps, slides: [] };
+      case "角": return { steps: [], slides: [[1,1],[1,-1],[-1,1],[-1,-1]] };
+      case "飛": return { steps: [], slides: [[1,0],[-1,0],[0,1],[0,-1]] };
+      case "王": return { steps: [[1,1],[1,0],[1,-1],[0,1],[0,-1],[-1,1],[-1,0],[-1,-1]], slides: [] };
+    }
+    return { steps: [], slides: [] };
+  }
+  function inPromoZone(owner, r) { return owner === "P" ? r <= 1 : r >= SIZE - 2; }
+
+  function genMoves(b, owner) {
+    var moves = [];
+    for (var r = 0; r < SIZE; r++) for (var c = 0; c < SIZE; c++) {
+      var p = b[r][c];
+      if (!p || p.owner !== owner || p.stun > 0) continue;
+      var pat = movePatterns(p), i, nr, nc, q;
+      for (i = 0; i < pat.steps.length; i++) {
+        nr = r + pat.steps[i][0]; nc = c + pat.steps[i][1];
+        if (!inBoard(nr, nc)) continue;
+        q = b[nr][nc];
+        if (q && q.owner === owner) continue;
+        moves.push({ kind: "move", from: [r, c], to: [nr, nc], capture: q || null,
+          promote: !p.promoted && !!PROMOTABLE[p.type] && (inPromoZone(owner, nr) || inPromoZone(owner, r)) });
+      }
+      for (i = 0; i < pat.slides.length; i++) {
+        nr = r; nc = c;
+        while (true) {
+          nr += pat.slides[i][0]; nc += pat.slides[i][1];
+          if (!inBoard(nr, nc)) break;
+          q = b[nr][nc];
+          if (q && q.owner === owner) break;
+          moves.push({ kind: "move", from: [r, c], to: [nr, nc], capture: q || null,
+            promote: !p.promoted && !!PROMOTABLE[p.type] && (inPromoZone(owner, nr) || inPromoZone(owner, r)) });
+          if (q) break;
+        }
+      }
+    }
+    return moves;
+  }
+
+  function genDrops(b, owner, hand) {
+    var drops = [], seen = {};
+    hand.forEach(function (type) {
+      if (seen[type]) return; seen[type] = 1;
+      for (var r = 0; r < SIZE; r++) for (var c = 0; c < SIZE; c++) {
+        if (b[r][c]) continue;
+        if (type === "歩" || type === "香") { if (owner === "P" ? r === 0 : r === SIZE - 1) continue; }
+        if (type === "桂") { if (owner === "P" ? r <= 1 : r >= SIZE - 2) continue; }
+        if (type === "歩") {
+          var doublePawn = false;
+          for (var rr = 0; rr < SIZE; rr++) {
+            var q = b[rr][c];
+            if (q && q.owner === owner && q.type === "歩" && !q.promoted) doublePawn = true;
+          }
+          if (doublePawn) continue;
+        }
+        drops.push({ kind: "drop", type: type, to: [r, c] });
+      }
+    });
+    return drops;
+  }
+
+  /* first piece straight ahead of (r,c) for owner; returns {r,c,dist,piece} or null */
+  function beamScan(b, owner, r, c) {
+    var f = fwd(owner), nr = r;
+    for (var d = 1; d < SIZE; d++) {
+      nr += f;
+      if (!inBoard(nr, c)) return null;
+      if (b[nr][c]) return { r: nr, c: c, dist: d, piece: b[nr][c] };
+    }
+    return null;
+  }
+  function maxBeamLen(owner) { return Math.min(SIZE - 1, Math.floor(energy[owner] / 10)); }
+
+  /* is owner's king threatened by enemy capture or beam? */
+  function kingThreat(b, owner) {
+    var kr = -1, kc = -1, r, c;
+    for (r = 0; r < SIZE; r++) for (c = 0; c < SIZE; c++) {
+      var p = b[r][c];
+      if (p && p.owner === owner && p.type === "王") { kr = r; kc = c; }
+    }
+    if (kr < 0) return null;
+    var enemy = owner === "P" ? "E" : "P";
+    var moves = genMoves(b, enemy);
+    for (var i = 0; i < moves.length; i++) {
+      if (moves[i].to[0] === kr && moves[i].to[1] === kc) return { r: kr, c: kc, kind: "capture" };
+    }
+    /* beam: enemy piece in same column on the enemy side, nothing between */
+    var step = owner === "P" ? -1 : 1, nr = kr;
+    for (var d = 1; d < SIZE; d++) {
+      nr += step;
+      if (!inBoard(nr, kc)) break;
+      var q = b[nr][kc];
+      if (q) {
+        if (q.owner === enemy && q.stun === 0) return { r: kr, c: kc, kind: "beam" };
+        break;
+      }
+    }
+    return null;
+  }
+
+  /* ---------- rendering ---------- */
+  function setMessage(html) { messageEl.innerHTML = html; }
+
+  function renderHand(el, owner) {
+    el.innerHTML = "";
+    var counts = {};
+    hands[owner].forEach(function (t) { counts[t] = (counts[t] || 0) + 1; });
+    var types = HAND_ORDER.filter(function (t) { return counts[t]; });
+    if (!types.length) {
+      var span = document.createElement("span");
+      span.className = "hand-empty"; span.textContent = "なし";
+      el.appendChild(span); return;
+    }
+    types.forEach(function (t) {
+      var btn = document.createElement(owner === "P" ? "button" : "span");
+      btn.className = "hand-piece" + (owner === "E" ? " enemy" : "") +
+        (owner === "P" && selectedHand === t ? " selected" : "");
+      if (owner === "P") { btn.type = "button"; btn.setAttribute("aria-label", "持ち駒の" + t + "を打つ"); }
+      btn.textContent = t;
+      if (counts[t] > 1) {
+        var badge = document.createElement("span");
+        badge.className = "count"; badge.textContent = counts[t];
+        btn.appendChild(badge);
+      }
+      if (owner === "P") btn.addEventListener("click", function () { onHandTap(t); });
+      el.appendChild(btn);
+    });
+  }
+
+  function render() {
+    document.getElementById("scoreVal").textContent = score;
+    document.getElementById("turnVal").textContent = turnCount;
+    document.getElementById("energyVal").textContent = energy.P;
+    document.getElementById("energyFill").style.width = energy.P + "%";
+    var chip = document.getElementById("turnChip");
+    if (gameOver) { chip.textContent = "対局終了"; chip.className = "chip"; }
+    else if (locked) { chip.textContent = "相手の番"; chip.className = "chip turn-cpu"; }
+    else { chip.textContent = "あなたの番"; chip.className = "chip turn-you"; }
+
+    renderHand(document.getElementById("enemyHand"), "E");
+    renderHand(document.getElementById("playerHand"), "P");
+
+    var threat = gameOver ? null : kingThreat(board, "P");
+    var preview = charging && charging.preview ? charging.preview : null;
+
+    boardEl.innerHTML = "";
+    for (var r = 0; r < SIZE; r++) for (var c = 0; c < SIZE; c++) {
+      (function (r, c) {
+        var cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "cell";
+        cell.setAttribute("role", "gridcell");
+        if (lastMove && lastMove[0] === r && lastMove[1] === c) cell.classList.add("last-move");
+        if (selected && selected[0] === r && selected[1] === c) cell.classList.add("selected");
+        if (threat && threat.r === r && threat.c === c) cell.classList.add("king-danger");
+        if (preview) {
+          for (var i = 0; i < preview.cells.length; i++) {
+            if (preview.cells[i][0] === r && preview.cells[i][1] === c) cell.classList.add("beam-preview");
+          }
+          if (preview.target && preview.target.r === r && preview.target.c === c) cell.classList.add("beam-target");
+        }
+        var p = board[r][c];
+        var label = (c + 1) + "列" + (r + 1) + "行目";
+        if (p) {
+          var el = document.createElement("span");
+          el.className = "piece" + (p.owner === "E" ? " enemy" : "") +
+            (p.promoted ? " promoted" : "") + (displayName(p).length > 1 ? " two-chars" : "") +
+            (lastMove && lastMove[0] === r && lastMove[1] === c ? " just-moved" : "");
+          el.textContent = displayName(p);
+          cell.appendChild(el);
+          label += " " + (p.owner === "P" ? "自分の" : "相手の") + displayName(p);
+          if (p.stun > 0) {
+            var badge = document.createElement("span");
+            badge.className = "stun-badge"; badge.textContent = "気絶";
+            cell.appendChild(badge);
+            label += "（気絶中）";
+          }
+        }
+        for (var j = 0; j < legalTargets.length; j++) {
+          if (legalTargets[j].to[0] === r && legalTargets[j].to[1] === c) {
+            var mark = document.createElement("span");
+            mark.className = board[r][c] ? "ring" : "dot";
+            cell.appendChild(mark);
+          }
+        }
+        cell.setAttribute("aria-label", label);
+        cell.addEventListener("click", function () { onCellTap(r, c); });
+        boardEl.appendChild(cell);
+      })(r, c);
+    }
+    updateBeamButton();
+  }
+
+  function updateBeamButton() {
+    if (charging) return;
+    chargeFill.style.width = "0%";
+    beamBtn.classList.remove("overheating");
+    if (gameOver || locked) {
+      beamBtn.disabled = true;
+      beamLabel.textContent = gameOver ? "対局終了" : "相手の番…";
+      return;
+    }
+    if (!selected) {
+      beamBtn.disabled = true;
+      beamLabel.textContent = selectedHand ? "打つ場所をタップ" : "駒を選ぶとビームがためられる";
+      return;
+    }
+    var p = board[selected[0]][selected[1]];
+    if (!p || p.stun > 0) {
+      beamBtn.disabled = true;
+      beamLabel.textContent = "気絶中は撃てない";
+      return;
+    }
+    if (energy.P < 10) {
+      beamBtn.disabled = true;
+      beamLabel.textContent = "エネルギー不足（あと" + (10 - energy.P) + "）";
+      return;
+    }
+    beamBtn.disabled = false;
+    beamLabel.textContent = "長押しでためて離すとビーム！（最大" + maxBeamLen("P") + "マス）";
+  }
+
+  /* ---------- sound ---------- */
+  function ensureAudio() {
+    if (!soundOn) return null;
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+  function blip(freq, dur, type, vol, slideTo) {
+    var ctx = ensureAudio(); if (!ctx) return;
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = type || "sine"; osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + dur);
+    g.gain.setValueAtTime(vol || 0.12, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + dur);
+  }
+  function startChargeSound() {
+    var ctx = ensureAudio(); if (!ctx) return;
+    stopChargeSound();
+    chargeOsc = ctx.createOscillator(); chargeGain = ctx.createGain();
+    chargeOsc.type = "sawtooth"; chargeOsc.frequency.value = 90;
+    chargeGain.gain.value = 0.035;
+    chargeOsc.connect(chargeGain); chargeGain.connect(ctx.destination);
+    chargeOsc.start();
+  }
+  function stopChargeSound() {
+    if (chargeOsc) { try { chargeOsc.stop(); } catch (e) {} chargeOsc = null; chargeGain = null; }
+  }
+
+  /* ---------- effects ---------- */
+  function showBeam(owner, r, c, len) {
+    var f = fwd(owner);
+    var cellPct = 100 / SIZE;
+    var startRow = r + f * 0.5, endRow = r + f * (len + 0.5);
+    var top = Math.min(startRow, endRow) * cellPct;
+    var height = Math.abs(endRow - startRow) * cellPct;
+    beamLine.style.left = ((c + 0.5) * cellPct) + "%";
+    beamLine.style.top = top + "%";
+    beamLine.style.height = height + "%";
+    beamLine.classList.remove("firing");
+    void beamLine.offsetWidth;
+    beamLine.classList.add("firing");
+  }
+  function burst(r, c, color) {
+    var cellPct = 100 / SIZE;
+    for (var i = 0; i < 16; i++) {
+      var s = document.createElement("span");
+      s.className = "particle";
+      var size = 5 + Math.random() * 8;
+      s.style.width = size + "px"; s.style.height = size + "px";
+      s.style.left = ((c + 0.5) * cellPct) + "%";
+      s.style.top = ((r + 0.5) * cellPct) + "%";
+      s.style.background = color;
+      s.style.boxShadow = "0 0 10px " + color;
+      var ang = Math.random() * Math.PI * 2, dist = 34 + Math.random() * 62;
+      s.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+      s.style.setProperty("--dy", Math.sin(ang) * dist + "px");
+      boardWrap.appendChild(s);
+      (function (el) { setTimeout(function () { el.remove(); }, 700); })(s);
+    }
+  }
+  function shakeBoard() {
+    boardEl.classList.remove("shake"); void boardEl.offsetWidth; boardEl.classList.add("shake");
+  }
+  function showBanner(title, sub) {
+    eventBanner.innerHTML = title + (sub ? "<small>" + sub + "</small>" : "");
+    eventBanner.classList.add("show");
+    setTimeout(function () { eventBanner.classList.remove("show"); }, 1900);
+  }
+
+  /* ---------- actions ---------- */
+  function clearSelection() { selected = null; selectedHand = null; legalTargets = []; }
+
+  function onCellTap(r, c) {
+    if (locked || gameOver || charging) return;
+    ensureAudio();
+    var p = board[r][c];
+    if (p && p.owner === "P") {
+      if (selected && selected[0] === r && selected[1] === c) { clearSelection(); render(); return; }
+      selected = [r, c]; selectedHand = null;
+      legalTargets = genMoves(board, "P").filter(function (m) { return m.from[0] === r && m.from[1] === c; });
+      blip(660, 0.07, "sine", 0.06);
+      if (p.stun > 0) setMessage(displayName(p) + "は気絶中。次の番まで動けない。");
+      else setMessage(displayName(p) + "を選択。移動先をタップ、または長押しビーム！");
+      render(); return;
+    }
+    for (var i = 0; i < legalTargets.length; i++) {
+      var m = legalTargets[i];
+      if (m.to[0] === r && m.to[1] === c) {
+        if (m.kind === "drop") doDrop("P", m); else doMove("P", m);
+        return;
+      }
+    }
+    clearSelection(); render();
+  }
+
+  function onHandTap(type) {
+    if (locked || gameOver || charging) return;
+    ensureAudio();
+    if (selectedHand === type) { clearSelection(); render(); return; }
+    selected = null; selectedHand = type;
+    legalTargets = genDrops(board, "P", [type]);
+    blip(660, 0.07, "sine", 0.06);
+    setMessage("持ち駒の" + type + "を打つ場所をタップ。");
+    render();
+  }
+
+  function applyCapture(owner, captured) {
+    if (!captured) return;
+    hands[owner].push(captured.type);
+    energy[owner] = Math.min(100, energy[owner] + 8);
+    if (owner === "P") {
+      captures++;
+      score += Math.round(pieceValue(captured) / 10);
+    }
+  }
+
+  function doMove(owner, m) {
+    var p = board[m.from[0]][m.from[1]];
+    var captured = board[m.to[0]][m.to[1]];
+    board[m.to[0]][m.to[1]] = p;
+    board[m.from[0]][m.from[1]] = null;
+    var promotedNow = false;
+    if (m.promote && !p.promoted) { p.promoted = true; promotedNow = true; if (owner === "P") score += 20; }
+    applyCapture(owner, captured);
+    lastMove = m.to;
+    clearSelection();
+    blip(captured ? 220 : 340, 0.12, "square", 0.07, 120);
+    if (captured) burst(m.to[0], m.to[1], owner === "P" ? "#ffe45e" : "#a9b4f2");
+    var who = owner === "P" ? "あなた" : "相手";
+    var msg = who + "：" + displayName(p) + (captured ? "で" + displayName(captured) + "を取った！" : "を動かした。");
+    if (promotedNow) msg += " 成って" + displayName(p) + "に！";
+    setMessage(msg);
+    render();
+    if (captured && captured.type === "王") { endGame(owner === "P", owner === "P" ? "王将を取った！" : "王将を取られた…"); return; }
+    afterAction(owner);
+  }
+
+  function doDrop(owner, m) {
+    var idx = hands[owner].indexOf(m.type);
+    if (idx >= 0) hands[owner].splice(idx, 1);
+    board[m.to[0]][m.to[1]] = { type: m.type, owner: owner, promoted: false, stun: 0 };
+    lastMove = m.to;
+    clearSelection();
+    blip(420, 0.1, "square", 0.06, 200);
+    setMessage((owner === "P" ? "あなた" : "相手") + "：" + m.type + "を打った。");
+    render();
+    afterAction(owner);
+  }
+
+  function doBeam(owner, r, c, len) {
+    var p = board[r][c];
+    energy[owner] = Math.max(0, energy[owner] - len * 10);
+    var hit = beamScan(board, owner, r, c);
+    var target = (hit && hit.dist <= len) ? hit : null;
+    showBeam(owner, r, c, target ? target.dist : len);
+    blip(1400, 0.42, "sawtooth", 0.1, 160);
+    shakeBoard();
+    p.stun = 2; /* cannot act on owner's next turn */
+    lastMove = [r, c];
+    clearSelection();
+    var who = owner === "P" ? "あなた" : "相手";
+    if (target) {
+      var victim = target.piece;
+      board[target.r][target.c] = null;
+      burst(target.r, target.c, victim.owner === "P" ? "#ff8a7d" : "#38e1ff");
+      if (owner === "P") {
+        beamHits++;
+        if (victim.owner === "E") score += Math.round(pieceValue(victim) / 10) + 50;
+        else score = Math.max(0, score - 30);
+      }
+      setMessage(who + "のビーム命中！" + displayName(victim) + "が吹き飛んだ！" +
+        (victim.owner === owner ? "（味方に当たった…）" : ""));
+      render();
+      if (victim.type === "王") {
+        endGame(victim.owner === "E", victim.owner === "E" ? "ビームで王将を吹き飛ばした！" : "ビームで王将を吹き飛ばされた…");
+        return;
+      }
+    } else {
+      setMessage(who + "のビームは空を切った…");
+      render();
+    }
+    afterAction(owner);
+  }
+
+  function backfire(r, c) {
+    var p = board[r][c];
+    p.stun = 3;
+    energy.P = Math.max(0, energy.P - 20);
+    burst(r, c, "#ff5a4e");
+    shakeBoard();
+    blip(180, 0.5, "sawtooth", 0.12, 60);
+    lastMove = [r, c];
+    clearSelection();
+    setMessage("ためすぎて暴発！" + displayName(p) + "が長く気絶した…");
+    render();
+    afterAction("P");
+  }
+
+  function decrementStuns(owner) {
+    for (var r = 0; r < SIZE; r++) for (var c = 0; c < SIZE; c++) {
+      var p = board[r][c];
+      if (p && p.owner === owner && p.stun > 0) p.stun--;
+    }
+  }
+
+  function afterAction(owner) {
+    decrementStuns(owner);
+    if (owner === "P") {
+      locked = true; render();
+      var id = gameId;
+      setTimeout(function () { if (id === gameId && !gameOver) cpuTurn(); }, 720);
+    } else {
+      turnCount++;
+      energy.P = Math.min(100, energy.P + 12);
+      locked = false;
+      render();
+      if (turnCount % 5 === 0) {
+        locked = true; render();
+        var id2 = gameId;
+        setTimeout(function () {
+          if (id2 !== gameId || gameOver) return;
+          randomEvent();
+          locked = false; render();
+          warnIfKingThreat();
+        }, 650);
+      } else {
+        warnIfKingThreat();
+      }
+    }
+  }
+
+  function warnIfKingThreat() {
+    if (gameOver) return;
+    var threat = kingThreat(board, "P");
+    if (threat) {
+      setMessage(threat.kind === "beam"
+        ? "<span class=\"warn\">危険！王将がビームの直線上にいる。列をずらすか、間に駒を入れよう。</span>"
+        : "<span class=\"warn\">王手！王将が取られそう。逃がすか守ろう。</span>");
+      render();
+    }
+  }
+
+  /* ---------- crazy events ---------- */
+  function randomEvent() {
+    var events = ["pawns", "energy", "shuffle", "promote", "warp"];
+    var ev = events[Math.floor(Math.random() * events.length)];
+    var r, c, p;
+    if (ev === "pawns") {
+      hands.P.push("歩"); hands.E.push("歩");
+      showBanner("ぶっとんだイベント！", "歩兵が増殖した（両者に持ち駒+1）");
+      setMessage("イベント：歩兵増殖！両者に歩の持ち駒が増えた。");
+    } else if (ev === "energy") {
+      energy.P = Math.min(100, energy.P + 40);
+      energy.E = Math.min(100, energy.E + 40);
+      showBanner("ぶっとんだイベント！", "エネルギーの雨（両者+40）");
+      setMessage("イベント：エネルギーの雨！ビームが撃ち放題に近づいた。");
+    } else if (ev === "shuffle") {
+      var pieces = [];
+      for (r = 0; r < SIZE; r++) for (c = 0; c < SIZE; c++) {
+        p = board[r][c];
+        if (p && p.type !== "王") pieces.push([r, c]);
+      }
+      pieces.sort(function () { return Math.random() - 0.5; });
+      pieces.forEach(function (pos) {
+        var piece = board[pos[0]][pos[1]];
+        if (!piece) return;
+        var dirs = [[1,0],[-1,0],[0,1],[0,-1]].sort(function () { return Math.random() - 0.5; });
+        for (var i = 0; i < dirs.length; i++) {
+          var nr = pos[0] + dirs[i][0], nc = pos[1] + dirs[i][1];
+          if (inBoard(nr, nc) && !board[nr][nc]) {
+            board[nr][nc] = piece; board[pos[0]][pos[1]] = null; break;
+          }
+        }
+      });
+      showBanner("ぶっとんだイベント！", "駒が勝手にずれた");
+      setMessage("イベント：盤が揺れて、王将以外の駒がランダムにずれた！");
+      shakeBoard();
+    } else if (ev === "promote") {
+      ["P", "E"].forEach(function (owner) {
+        var cand = [];
+        for (var rr = 0; rr < SIZE; rr++) for (var cc = 0; cc < SIZE; cc++) {
+          var q = board[rr][cc];
+          if (q && q.owner === owner && !q.promoted && PROMOTABLE[q.type]) cand.push(q);
+        }
+        if (cand.length) cand[Math.floor(Math.random() * cand.length)].promoted = true;
+      });
+      showBanner("ぶっとんだイベント！", "成り祭り（両者の駒が1つ成った）");
+      setMessage("イベント：成り祭り！両者の駒がランダムに1つ成った。");
+    } else {
+      ["P", "E"].forEach(function (owner) {
+        var kr = -1, kc = -1;
+        for (var rr = 0; rr < SIZE; rr++) for (var cc = 0; cc < SIZE; cc++) {
+          var q = board[rr][cc];
+          if (q && q.owner === owner && q.type === "王") { kr = rr; kc = cc; }
+        }
+        if (kr < 0) return;
+        var spots = [];
+        for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+          if (inBoard(kr + dr, kc + dc) && !board[kr + dr][kc + dc]) spots.push([kr + dr, kc + dc]);
+        }
+        if (spots.length) {
+          var s = spots[Math.floor(Math.random() * spots.length)];
+          board[s[0]][s[1]] = board[kr][kc]; board[kr][kc] = null;
+        }
+      });
+      showBanner("ぶっとんだイベント！", "王様ワープ（両者の王将が移動）");
+      setMessage("イベント：王様ワープ！両者の王将が隣の空きマスへ跳んだ。");
+    }
+    blip(880, 0.25, "triangle", 0.1, 1320);
+    render();
+  }
+
+  /* ---------- CPU ---------- */
+  function simulate(b, handE, opt) {
+    var nb = cloneBoard(b);
+    if (opt.kind === "move") {
+      var p = nb[opt.from[0]][opt.from[1]];
+      nb[opt.to[0]][opt.to[1]] = p;
+      nb[opt.from[0]][opt.from[1]] = null;
+      if (opt.promote) p.promoted = true;
+    } else if (opt.kind === "drop") {
+      nb[opt.to[0]][opt.to[1]] = { type: opt.type, owner: "E", promoted: false, stun: 0 };
+    } else if (opt.kind === "beam") {
+      nb[opt.target.r][opt.target.c] = null;
+      nb[opt.from[0]][opt.from[1]].stun = 2;
+    }
+    return nb;
+  }
+
+  function evaluateOption(opt) {
+    var s = Math.random() * 45;
+    if (opt.kind === "move") {
+      if (opt.capture) {
+        if (opt.capture.type === "王") return 1000000;
+        s += pieceValue(opt.capture) * 1.05;
+      }
+      if (opt.promote) s += 160;
+      var p = board[opt.from[0]][opt.from[1]];
+      if (p.type === "歩") s += opt.to[0] * 9;
+      s += (3 - Math.abs(3 - opt.to[1])) * 6;
+      if (p.type === "王") s -= 25;
+    } else if (opt.kind === "drop") {
+      s += VALUES[opt.type] * 0.22 + opt.to[0] * 10;
+      /* blocking the player's beam line to the CPU king is valuable */
+      var threat = kingThreat(board, "E");
+      if (threat && threat.kind === "beam" && opt.to[1] === threat.c && opt.to[0] > threat.r) s += 420;
+    } else if (opt.kind === "beam") {
+      if (opt.target.piece.type === "王") return 1000000;
+      s += pieceValue(opt.target.piece) * 1.18 - opt.len * 30 - 60;
+    }
+    var nb = simulate(board, hands.E, opt);
+    /* danger: best capture the player can make next */
+    var replies = genMoves(nb, "P"), worst = 0;
+    for (var i = 0; i < replies.length; i++) {
+      if (replies[i].capture) {
+        if (replies[i].capture.type === "王") { worst = 6000; break; }
+        worst = Math.max(worst, pieceValue(replies[i].capture));
+      }
+    }
+    s -= worst * 0.68;
+    /* danger: player beam straight at CPU king */
+    var bt = kingThreat(nb, "E");
+    if (bt && bt.kind === "beam") {
+      var shooter = beamScan(nb, "E", bt.r, bt.c); /* first piece below king */
+      if (shooter && shooter.piece.owner === "P" && shooter.dist <= maxBeamLen("P")) s -= 6000;
+      else s -= 260;
+    }
+    return s;
+  }
+
+  function cpuTurn() {
+    energy.E = Math.min(100, energy.E + 12);
+    var options = genMoves(board, "E").concat(genDrops(board, "E", hands.E));
+    /* beam options */
+    var cap = maxBeamLen("E");
+    if (cap >= 1) {
+      for (var r = 0; r < SIZE; r++) for (var c = 0; c < SIZE; c++) {
+        var p = board[r][c];
+        if (!p || p.owner !== "E" || p.stun > 0) continue;
+        var hit = beamScan(board, "E", r, c);
+        if (hit && hit.piece.owner === "P" && hit.dist <= cap) {
+          options.push({ kind: "beam", from: [r, c], len: hit.dist, target: hit });
+        }
+      }
+    }
+    if (!options.length) { endGame(true, "相手が動けなくなった！"); return; }
+    var best = null, bestScore = -Infinity;
+    options.forEach(function (opt) {
+      var s = evaluateOption(opt);
+      if (s > bestScore) { bestScore = s; best = opt; }
+    });
+    var id = gameId;
+    if (best.kind === "beam") {
+      /* telegraph: show the charge line before firing */
+      charging = { preview: beamPreviewCells("E", best.from[0], best.from[1], best.len), cpu: true };
+      setMessage("相手がビームをためている…！");
+      blip(140, 0.8, "sawtooth", 0.045, 720);
+      render();
+      setTimeout(function () {
+        if (id !== gameId || gameOver) return;
+        charging = null;
+        doBeam("E", best.from[0], best.from[1], best.len);
+      }, 950);
+    } else if (best.kind === "drop") {
+      doDrop("E", best);
+    } else {
+      doMove("E", best);
+    }
+  }
+
+  function beamPreviewCells(owner, r, c, len) {
+    var f = fwd(owner), cells = [], target = null;
+    for (var d = 1; d <= len; d++) {
+      var nr = r + f * d;
+      if (!inBoard(nr, c)) break;
+      cells.push([nr, c]);
+      if (board[nr][c]) { target = { r: nr, c: c }; break; }
+    }
+    return { cells: cells, target: target };
+  }
+
+  /* ---------- charging (player beam) ---------- */
+  function startCharge(ev) {
+    if (locked || gameOver || charging || !selected) return;
+    var p = board[selected[0]][selected[1]];
+    if (!p || p.stun > 0 || energy.P < 10) return;
+    ev.preventDefault();
+    ensureAudio();
+    charging = {
+      r: selected[0], c: selected[1], start: performance.now(),
+      cap: maxBeamLen("P"), len: 1, preview: null, raf: 0
+    };
+    beamBtn.setPointerCapture && ev.pointerId !== undefined && beamBtn.setPointerCapture(ev.pointerId);
+    startChargeSound();
+    chargeTick();
+  }
+  function chargeTick() {
+    if (!charging || charging.cpu) return;
+    var elapsed = performance.now() - charging.start;
+    var len = Math.min(charging.cap, 1 + Math.floor(elapsed / 350));
+    charging.len = len;
+    charging.preview = beamPreviewCells("P", charging.r, charging.c, len);
+    var capTime = charging.cap * 350;
+    var pct = Math.min(100, elapsed / (capTime + 800) * 100);
+    chargeFill.style.width = pct + "%";
+    var overheating = elapsed > capTime;
+    beamBtn.classList.toggle("overheating", overheating);
+    beamLabel.textContent = overheating
+      ? "ためすぎ！離して撃て！"
+      : "ため中… 長さ" + len + "マス（エネルギー" + (len * 10) + "）";
+    if (chargeOsc) chargeOsc.frequency.value = 90 + pct * 9;
+    render();
+    if (elapsed > capTime + 800) {
+      var r = charging.r, c = charging.c;
+      charging = null; stopChargeSound();
+      backfire(r, c);
+      return;
+    }
+    charging.raf = requestAnimationFrame(chargeTick);
+  }
+  function releaseCharge() {
+    if (!charging || charging.cpu) return;
+    var elapsed = performance.now() - charging.start;
+    var r = charging.r, c = charging.c, len = charging.len;
+    cancelAnimationFrame(charging.raf);
+    charging = null; stopChargeSound();
+    chargeFill.style.width = "0%";
+    beamBtn.classList.remove("overheating");
+    if (elapsed < 140) {
+      setMessage("短すぎ！ボタンを長押ししてためて、離すと撃てるよ。");
+      render(); return;
+    }
+    doBeam("P", r, c, len);
+  }
+  function cancelCharge() {
+    if (!charging || charging.cpu) return;
+    cancelAnimationFrame(charging.raf);
+    charging = null; stopChargeSound();
+    chargeFill.style.width = "0%";
+    beamBtn.classList.remove("overheating");
+    render();
+  }
+
+  /* 長押しでコピー等のメニューが出ないようにする（iOS/Android対策） */
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  document.addEventListener("selectstart", function (e) { e.preventDefault(); });
+  document.addEventListener("dragstart", function (e) { e.preventDefault(); });
+
+  beamBtn.addEventListener("pointerdown", startCharge);
+  beamBtn.addEventListener("pointerup", releaseCharge);
+  beamBtn.addEventListener("pointercancel", cancelCharge);
+  beamBtn.addEventListener("keydown", function (e) {
+    if ((e.key === " " || e.key === "Enter") && !e.repeat) startCharge(e);
+  });
+  beamBtn.addEventListener("keyup", function (e) {
+    if (e.key === " " || e.key === "Enter") releaseCharge();
+  });
+
+  /* ---------- end / controls ---------- */
+  function endGame(playerWon, reason) {
+    gameOver = true; locked = false; charging = null; stopChargeSound();
+    clearSelection();
+    if (playerWon) score += 1000 + energy.P;
+    render();
+    blip(playerWon ? 880 : 220, 0.5, "triangle", 0.12, playerWon ? 1320 : 110);
+    if (playerWon) { burst(3, 3, "#ffe45e"); burst(2, 2, "#38e1ff"); burst(4, 4, "#ff8a7d"); }
+    document.getElementById("resultTitle").textContent = playerWon ? "勝ち！" : "負け…";
+    document.getElementById("resultSub").textContent = reason;
+    document.getElementById("resultScore").textContent = score.toLocaleString("ja-JP");
+    document.getElementById("statTurns").textContent = turnCount;
+    document.getElementById("statCaptures").textContent = captures;
+    document.getElementById("statBeams").textContent = beamHits;
+    var id = gameId;
+    setTimeout(function () {
+      if (id === gameId) document.getElementById("resultOverlay").classList.add("show");
+    }, 650);
+  }
+
+  document.getElementById("restartBtn").addEventListener("click", function () { cancelCharge(); newGame(); });
+  document.getElementById("rematchBtn").addEventListener("click", function () { newGame(); });
+  document.getElementById("resignBtn").addEventListener("click", function () {
+    if (!gameOver) endGame(false, "投了した。次はビームで逆転しよう。");
+  });
+  document.getElementById("soundBtn").addEventListener("click", function () {
+    soundOn = !soundOn;
+    if (!soundOn) stopChargeSound();
+    this.textContent = soundOn ? "音：オン" : "音：オフ";
+    this.setAttribute("aria-pressed", String(soundOn));
+  });
+  document.getElementById("copyBtn").addEventListener("click", function () {
+    var won = document.getElementById("resultTitle").textContent === "勝ち！";
+    var text = "ぶっとんだ将棋で" + (won ? "勝った" : "負けた") + "！スコア" + score +
+      "点／" + turnCount + "手／ビーム命中" + beamHits + "回 #ぶっとんだ将棋";
+    var btn = this;
+    function done() { btn.textContent = "コピーした！"; setTimeout(function () { btn.textContent = "結果をコピーしてシェア"; }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+    } else { fallbackCopy(text); done(); }
+  });
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+  }
+
+  newGame();
+})();
+</script>
+</body>
+</html>
