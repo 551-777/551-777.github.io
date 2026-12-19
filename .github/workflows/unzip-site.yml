@@ -1,0 +1,47 @@
+name: Unzip site
+on:
+  push:
+    paths:
+      - ".github/workflows/unzip-site.yml"
+      - "tomato-site-5games.zip"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract site
+        run: |
+          set -e
+          if [ ! -f tomato-site-5games.zip ]; then echo "zip not found"; exit 0; fi
+          unzip -l tomato-site-5games.zip
+          mkdir -p /tmp/site
+          unzip -o tomato-site-5games.zip -d /tmp/site
+          rm -rf /tmp/site/__MACOSX
+          if [ ! -f /tmp/site/index.html ]; then
+            entries=$(find /tmp/site -mindepth 1 -maxdepth 1 | wc -l)
+            if [ "$entries" = "1" ]; then
+              only=$(find /tmp/site -mindepth 1 -maxdepth 1)
+              if [ -d "$only" ] && [ -f "$only/index.html" ]; then
+                mkdir -p /tmp/site2
+                cp -a "$only"/. /tmp/site2/
+                rm -rf /tmp/site
+                mv /tmp/site2 /tmp/site
+              fi
+            fi
+          fi
+          echo "index.html count:"
+          find /tmp/site -name index.html | sort
+          find /tmp/site -type f | sort
+          cp -a /tmp/site/. .
+          rm -f tomato-site-5games.zip
+          rm -f .github/workflows/unzip-site.yml
+          find .github -type d -empty -delete 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "Extract 5 games site"
+          git push
