@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>えび天のゲーム置き場 | ブラウザで無料で遊べるミニゲーム</title>
-<meta name="description" content="えび天の無料ブラウザミニゲーム集。トマト祭り・雪合戦・ぶっとんだ将棋・カレーうどん・鯛ゲーム。タップですぐ遊べます。">
+<meta name="description" content="えび天の無料ブラウザミニゲーム集。トマト祭り・雪合戦・ぶっとんだ将棋・カレーうどん・鯛ゲーム。画像をタップですぐ遊べます。">
 <link rel="canonical" href="https://551-777.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="えび天のゲーム置き場">
-<meta property="og:description" content="タップですぐ遊べる無料ミニゲーム5作。">
+<meta property="og:description" content="画像をタップですぐ遊べる無料ミニゲーム5作。">
 <meta property="og:url" content="https://551-777.github.io/">
 <meta property="og:image" content="https://551-777.github.io/assets/cover.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -18,10 +18,12 @@ body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans",sans-serif;bac
 main{max-width:560px;margin:0 auto;padding:28px 18px 40px;text-align:center}
 h1{font-size:28px;margin:8px 0 6px}
 .lead{margin:0 0 24px;color:#555;line-height:1.6}
-a.game{display:block;background:#fff;border:2px solid #222;border-radius:16px;padding:18px 16px;margin:0 0 14px;color:#222;text-decoration:none;font-size:20px;font-weight:700;box-shadow:0 3px 0 #222}
+a.game{display:block;background:#fff;border:2px solid #222;border-radius:16px;overflow:hidden;margin:0 0 18px;color:#222;text-decoration:none;box-shadow:0 3px 0 #222}
 a.game:active{transform:translateY(2px);box-shadow:0 1px 0 #222}
-a.game small{display:block;font-size:13px;font-weight:400;color:#666;margin-top:4px}
-.en{margin:-6px 0 14px;font-size:13px}
+a.game svg,a.game img{display:block;width:100%;height:auto}
+a.game .name{display:block;padding:14px 16px 4px;font-size:20px;font-weight:700}
+a.game small{display:block;padding:0 16px 14px;font-size:13px;color:#666}
+.en{margin:-10px 0 18px;font-size:13px}
 .en a{color:#06c}
 footer{margin-top:26px;font-size:12px;color:#888}
 </style>
@@ -29,15 +31,25 @@ footer{margin-top:26px;font-size:12px;color:#888}
 <body>
 <main>
 <h1>🍤 えび天のゲーム置き場</h1>
-<p class="lead">タップですぐ遊べる、無料ミニゲーム5作</p>
-<a class="game" href="tomato/">🍅 トマト祭り<small>トマトを当てて祭りを盛り上げよう</small></a>
+<p class="lead">画像をタップですぐ遊べる、無料ミニゲーム5作</p>
+<a class="game" href="tomato/" aria-label="トマト祭りで遊ぶ">
+<img src="assets/cover.png" alt="トマト祭りのイメージ画像">
+<span class="name">🍅 トマト祭り</span><small>トマトを当てて祭りを盛り上げよう</small></a>
 <p class="en"><a href="tomato/en/">Tomato Festival (English)</a></p>
-<a class="game" href="snowball/">⛄ 雪合戦<small>雪玉を当て合う冬の勝負</small></a>
+<a class="game" href="snowball/" aria-label="雪合戦で遊ぶ">
+<svg viewBox="0 0 400 200" role="img" aria-label="雪合戦のイメージ画像"><rect width="400" height="200" fill="#dff2ff"/><circle cx="340" cy="36" r="20" fill="#fff3a6"/><rect y="150" width="400" height="50" fill="#fff"/><circle cx="200" cy="128" r="42" fill="#fff" stroke="#bcd"/><circle cx="200" cy="78" r="28" fill="#fff" stroke="#bcd"/><circle cx="190" cy="74" r="4" fill="#222"/><circle cx="210" cy="74" r="4" fill="#222"/><polygon points="200,80 226,86 200,92" fill="#f80"/><circle cx="90" cy="70" r="16" fill="#fff" stroke="#bcd"/><circle cx="312" cy="96" r="13" fill="#fff" stroke="#bcd"/><circle cx="60" cy="120" r="10" fill="#fff" stroke="#bcd"/><text x="200" y="188" font-size="20" text-anchor="middle">⛄❄️⛄</text></svg>
+<span class="name">⛄ 雪合戦</span><small>雪玉を当て合う冬の勝負</small></a>
 <p class="en"><a href="snowball/en/">Snowball Fight (English)</a></p>
-<a class="game" href="shogi/">♟️ ぶっとんだ将棋<small>将棋の駒が飛び回るバトル</small></a>
+<a class="game" href="shogi/" aria-label="ぶっとんだ将棋で遊ぶ">
+<svg viewBox="0 0 400 200" role="img" aria-label="ぶっとんだ将棋のイメージ画像"><rect width="400" height="200" fill="#f3d9a4"/><g stroke="#c9a15a"><path d="M0 50H400M0 100H400M0 150H400M100 0V200M200 0V200M300 0V200"/></g><polygon points="200,18 258,62 242,182 158,182 142,62" fill="#ffe9b8" stroke="#8a5a1d" stroke-width="5"/><text x="200" y="108" font-size="42" font-weight="bold" text-anchor="middle" fill="#222">王将</text><text x="70" y="90" font-size="34">💨</text><text x="300" y="150" font-size="34">💨</text></svg>
+<span class="name">♟️ ぶっとんだ将棋</span><small>将棋の駒が飛び回るバトル</small></a>
 <p class="en"><a href="shogi/en/">Crazy Shogi (English)</a></p>
-<a class="game" href="curry/">🍛 カレーうどんゲーム<small>カレーうどんを作って振る舞おう</small></a>
-<a class="game" href="tai/">🐟 鯛ゲーム<small>めでたい鯛を釣り上げよう</small></a>
+<a class="game" href="curry/" aria-label="カレーうどんゲームで遊ぶ">
+<svg viewBox="0 0 400 200" role="img" aria-label="カレーうどんのイメージ画像"><rect width="400" height="200" fill="#fff1d6"/><path d="M70 92h260c0 52-52 88-130 88S70 144 70 92z" fill="#fff" stroke="#222" stroke-width="4"/><ellipse cx="200" cy="92" rx="130" ry="24" fill="#b5651d"/><path d="M120 88q20-16 40 0t40 0 40 0 40 0" fill="none" stroke="#fff3c4" stroke-width="9" stroke-linecap="round"/><path d="M150 62q-12-18 0-34M200 62q-12-18 0-34M250 62q-12-18 0-34" fill="none" stroke="#bbb" stroke-width="6" stroke-linecap="round"/><circle cx="150" cy="90" r="10" fill="#e67e22"/><circle cx="248" cy="90" r="10" fill="#27ae60"/></svg>
+<span class="name">🍛 カレーうどんゲーム</span><small>カレーうどんを作って振る舞おう</small></a>
+<a class="game" href="tai/" aria-label="鯛ゲームで遊ぶ">
+<svg viewBox="0 0 400 200" role="img" aria-label="鯛のイメージ画像"><rect width="400" height="200" fill="#d8f4ff"/><path d="M0 160q50-24 100 0t100 0 100 0 100 0v40H0z" fill="#7fd4f7"/><path d="M84 104q66-62 150-52 58 7 92 52-34 45-92 52-84 10-150-52z" fill="#ff7b7b" stroke="#c0392b" stroke-width="4"/><polygon points="84,104 34,66 44,104 34,142" fill="#ff9e9e" stroke="#c0392b" stroke-width="4"/><circle cx="282" cy="92" r="9" fill="#fff"/><circle cx="284" cy="92" r="5" fill="#222"/><path d="M176 62q26 42 0 84M224 58q26 46 0 92" fill="none" stroke="#c0392b" stroke-width="4"/><circle cx="70" cy="44" r="8" fill="#fff" opacity=".8"/><circle cx="330" cy="40" r="11" fill="#fff" opacity=".8"/></svg>
+<span class="name">🐟 鯛ゲーム</span><small>めでたい鯛を釣り上げよう</small></a>
 <footer>ブラウザでそのまま遊べます。インストール不要・無料。</footer>
 </main>
 </body>
